@@ -1,0 +1,306 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  View,
+  Animated,
+  StyleSheet,
+  Platform,
+  GestureResponderEvent,
+} from "react-native";
+import Svg, { Path } from "react-native-svg";
+import { Chess } from "chess.js";
+import { at, indexOf, Side, Pos, Lesson, classify } from "./lesson";
+import { Figure, Tile } from "./Art";
+type Props = {
+  lesson: Lesson;
+  ply: number;
+  side: Side;
+  size: number;
+  show: number;
+  enabled: boolean;
+  onResult: (a: "miss" | "correct" | "reply") => void;
+};
+const native = Platform.OS !== "web";
+export function Board({
+  lesson,
+  ply,
+  side,
+  size,
+  show,
+  enabled,
+  onResult,
+}: Props) {
+  const step = lesson.moves[ply],
+    last = lesson.moves[ply - 1];
+  const board = React.useMemo(
+    () => new Chess(step?.before ?? lesson.final),
+    [step, lesson],
+  );
+  const unit = size / 8;
+  function point(pos: Pos) {
+    const i = indexOf(pos, side);
+    return { x: (i % 8) * unit, y: Math.floor(i / 8) * unit };
+  }
+  const [selected, select] = useState<Pos>(),
+    [wrong, flash] = useState<Pos>();
+  const [moving, move] = useState<{ from: Pos; to?: Pos; rook?: Pos }>();
+  const shift = useRef(new Animated.ValueXY()).current;
+  const busy = useRef(false),
+    active = useRef(true);
+  const gesture = useRef<{
+    pos: Pos;
+    source?: Pos;
+    x: number;
+    y: number;
+    drag: boolean;
+  } | null>(null);
+  const result = useRef(onResult);
+  result.current = onResult;
+  const clear = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      clearTimeout(clear.current);
+      shift.stopAnimation();
+    };
+  }, []);
+  function play(from: Pos, to: Pos, drag = false) {
+    const verdict = classify(board, step, from, to);
+    const a = point(from),
+      b = point(to),
+      right = verdict === "correct";
+    const castle =
+      right &&
+      board.get(from)?.type === "k" &&
+      Math.abs(a.x - b.x) > unit * 1.5;
+    busy.current = true;
+    select(undefined);
+    clearTimeout(clear.current);
+    if (!drag) shift.setValue({ x: 0, y: 0 });
+    move({
+      from,
+      to: right ? to : undefined,
+      rook: castle ? (("h" + from[1]) as Pos) : undefined,
+    });
+    flash(verdict === "miss" ? to : undefined);
+    const animate = (x: number, y: number, duration: number) =>
+      Animated.timing(shift, {
+        toValue: { x, y },
+        duration,
+        useNativeDriver: native,
+      });
+    const anim = right
+      ? animate(b.x - a.x, b.y - a.y, drag ? 85 : 235)
+      : drag
+        ? animate(0, 0, 180)
+        : Animated.sequence([
+            animate(b.x - a.x, b.y - a.y, 130),
+            animate(0, 0, 175),
+          ]);
+    anim.start(({ finished }) => {
+      if (!active.current || !finished) return;
+      busy.current = false;
+      move(undefined);
+      if (verdict !== "illegal")
+        result.current(right && step.color !== side ? "reply" : verdict);
+      if (!right) clear.current = setTimeout(() => flash(undefined), 260);
+    });
+  }
+  useEffect(() => {
+    if (enabled && step && step.color !== side) {
+      const timer = setTimeout(() => play(step.from, step.to), 850);
+      return () => clearTimeout(timer);
+    }
+  }, [step, enabled]);
+  function square(x: number, y: number) {
+    return x >= 0 && y >= 0 && x < size && y < size
+      ? at(Math.floor(x / unit) + Math.floor(y / unit) * 8, side)
+      : undefined;
+  }
+  const own = (s: Pos) => board.get(s)?.color === side;
+  function begin(e: GestureResponderEvent) {
+    const { locationX: x, locationY: y } = e.nativeEvent,
+      pos = square(x, y);
+    if (!pos || busy.current || !enabled || step?.color !== side) return;
+    gesture.current = {
+      pos,
+      x,
+      y,
+      source: own(pos) ? pos : undefined,
+      drag: false,
+    };
+  }
+  function slide(e: GestureResponderEvent) {
+    const g = gesture.current;
+    if (!g?.source) return;
+    const dx = e.nativeEvent.locationX - g.x,
+      dy = e.nativeEvent.locationY - g.y;
+    if (!g.drag && Math.hypot(dx, dy) < 6) return;
+    if (!g.drag) {
+      select(g.source);
+      move({ from: g.source });
+      g.drag = true;
+    }
+    shift.setValue({ x: dx, y: dy });
+  }
+  function end(e: GestureResponderEvent, cancel = false) {
+    const g = gesture.current;
+    gesture.current = null;
+    if (!g) return;
+    const pos = square(e.nativeEvent.locationX, e.nativeEvent.locationY);
+    if (cancel || !pos) {
+      move(undefined);
+      select(undefined);
+      return;
+    }
+    if (g.drag && g.source) {
+      play(g.source, pos, true);
+      return;
+    }
+    if (own(pos)) {
+      select(selected === pos ? undefined : pos);
+      return;
+    }
+    if (selected && classify(board, step, selected, pos) !== "illegal")
+      play(selected, pos);
+    else select(undefined);
+  }
+  function box(s: Pos) {
+    const { x, y } = point(s);
+    return {
+      position: "absolute" as const,
+      left: x,
+      top: y,
+      width: unit,
+      height: unit,
+    };
+  }
+  const tint = (s: Pos, c: string) => (
+    <View style={[box(s), { backgroundColor: c }]} />
+  );
+  const legal = selected
+    ? board.moves({ square: selected, verbose: true })
+    : [];
+  function arrow() {
+    const a = point(step.from),
+      b = point(step.to),
+      angle = Math.atan2(b.y - a.y, b.x - a.x),
+      len = Math.hypot(b.x - a.x, b.y - a.y);
+    const coords = (x: number, y: number) =>
+      [
+        a.x + unit / 2 + x * Math.cos(angle) - y * Math.sin(angle),
+        a.y + unit / 2 + x * Math.sin(angle) + y * Math.cos(angle),
+      ].join(" ");
+    return (
+      <View style={[StyleSheet.absoluteFill, { zIndex: 5 }]}>
+        <Svg width={size} height={size}>
+          <Path
+            d={
+              "M" + coords(unit * 0.21, 0) + " L" + coords(len - unit * 0.29, 0)
+            }
+            stroke="#ffb332"
+            strokeWidth={unit * 0.13}
+            strokeLinecap="round"
+          />
+          <Path
+            d={
+              "M" +
+              coords(len, 0) +
+              " L" +
+              coords(len - unit * 0.4, unit * 0.24) +
+              " L" +
+              coords(len - unit * 0.4, -unit * 0.24) +
+              "Z"
+            }
+            fill="#ffb332"
+          />
+        </Svg>
+      </View>
+    );
+  }
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        overflow: "hidden",
+        borderRadius: 12,
+      }}
+    >
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Tile size={size} side={side} />
+        {last && tint(last.from, "#d7e65266")}
+        {last && tint(last.to, "#acd747ab")}
+        {show >= 1 && step && tint(step.from, "#ffb634b0")}
+        {selected && tint(selected, "#7fe89ad9")}
+        {wrong && tint(wrong, "#fa4141d9")}
+        {legal.map(({ to, captured }) => (
+          <View
+            key={to}
+            style={[
+              box(to),
+              { alignItems: "center", justifyContent: "center" },
+            ]}
+          >
+            <View
+              style={
+                captured
+                  ? {
+                      width: unit,
+                      height: unit,
+                      borderRadius: unit,
+                      borderWidth: unit * 0.09,
+                      borderColor: "#192b3460",
+                    }
+                  : {
+                      width: unit * 0.27,
+                      height: unit * 0.27,
+                      borderRadius: unit,
+                      backgroundColor: "#192b3460",
+                    }
+              }
+            />
+          </View>
+        ))}
+        {board
+          .board()
+          .flat()
+          .map((p) => {
+            if (!p) return null;
+            const drag = p.square === moving?.from,
+              rook = p.square === moving?.rook;
+            const transform = drag
+              ? shift.getTranslateTransform()
+              : rook
+                ? [{ translateX: Animated.multiply(shift.x, -1) }]
+                : [];
+            return (
+              <Animated.View
+                key={p.square}
+                style={[
+                  box(p.square),
+                  { zIndex: drag ? 3 : rook ? 2 : 1, transform },
+                ]}
+              >
+                <Figure {...p} size={unit} />
+              </Animated.View>
+            );
+          })}
+        {show === 2 && step && !moving && arrow()}
+      </View>
+      <View
+        collapsable={false}
+        style={[
+          StyleSheet.absoluteFill,
+          Platform.OS === "web" ? ({ touchAction: "none" } as any) : null,
+        ]}
+        onStartShouldSetResponder={() => true}
+        onResponderGrant={begin}
+        onResponderMove={slide}
+        onResponderRelease={(e) => end(e)}
+        onResponderTerminate={(e) => end(e, true)}
+        onResponderTerminationRequest={() => false}
+      />
+    </View>
+  );
+}

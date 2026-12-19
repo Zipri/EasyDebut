@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "EasyDebut",
+    "slug": "easydebut",
+    "version": "0.1.0",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#101413",
+    "android": {
+      "package": "com.zipri.easydebut",
+      "versionCode": 1,
+      "permissions": [],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "icon": "./icon.png"
+  }
+}

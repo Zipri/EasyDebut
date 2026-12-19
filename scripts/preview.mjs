@@ -1,0 +1,23 @@
+import { build } from "esbuild";
+import { writeFileSync } from "node:fs";
+await build({
+  entryPoints: ["preview.tsx"],
+  bundle: true,
+  alias: { "react-native": "react-native-web" },
+  resolveExtensions: [
+    ".web.tsx",
+    ".web.ts",
+    ".web.js",
+    ".tsx",
+    ".ts",
+    ".js",
+    ".json",
+  ],
+  define: { __DEV__: "false" },
+  minify: true,
+  outfile: "dist/web/bundle.js",
+});
+writeFileSync(
+  "dist/web/index.html",
+  '<!doctype html><html lang="ru"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EasyDebut</title><style>body{margin:0;background:#101413}#root{height:100vh;display:flex;flex-direction:column}</style><div id="root"></div><script src="bundle.js"></script></html>',
+);
