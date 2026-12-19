@@ -1,5 +1,6 @@
 import { Chess, Square, Color } from "chess.js";
 import variations from "./four.json";
+import extra from "./extra.json";
 import data from "./openings.json";
 export type Side = Color;
 export type Pos = Square;
@@ -44,7 +45,35 @@ export const four = [
     }),
   ),
 ];
-export const lessons = [...catalog.filter((l) => l.id !== base.id), ...four];
+const names: Record<string, string> = {
+  italian: "Тихая игра",
+  scotch: "Защита слоном",
+  london: "Классическая схема",
+  spanish: "Закрытый вариант",
+  queen: "Отказанный гамбит",
+  caro: "Вариант продвижения",
+  scandi: "Ферзь на фланге",
+  declined: "Ортодоксальная защита",
+  french: "Вариант продвижения",
+};
+export const groups: Record<string, Lesson[]> = { four };
+for (const line of catalog) {
+  if (line.id === "four") continue;
+  const source = data.find((l) => l.id === line.id)!;
+  groups[line.id] = [
+    { ...line, title: names[line.id] },
+    ...extra
+      .filter((v) => v.base === line.id)
+      .map((v) =>
+        compile({
+          ...v,
+          sides: line.sides,
+          moves: [...source.moves.slice(0, v.prefix), ...v.moves],
+        }),
+      ),
+  ];
+}
+export const lessons = Object.values(groups).flat();
 export function notes(mode: Mode, line: Lesson, ply: number, side: Side) {
   if (mode !== "study") return null;
   const step = line.moves[ply];

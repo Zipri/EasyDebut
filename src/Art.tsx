@@ -1,3 +1,5 @@
+import art from "./sets.json";
+import { pigment, Theme } from "./theme";
 import React, { useContext } from "react";
 import { Appearance, boards } from "./theme";
 import Svg, { Path, G } from "react-native-svg";
@@ -37,13 +39,61 @@ const vintage = {
   k: "M13 39Q18 34 12 29C1 17 12 10 21 18L23 14V10H19V6H23V2H27V6H31V10H27V14L29 18C38 10 49 17 38 29Q32 34 37 39Z",
 };
 const sets = [shapes, modern, vintage];
-export const paths = (piece: Piece, set: number) => {
-  const fill = piece.color === "w" ? "#fffcf1" : "#20262b",
-    stroke = "#14191b";
+const styles = [
+  art.spatial,
+  art.fantasy,
+  art.celtic,
+  art.rhosgfx,
+  art.eyes,
+  art.freak,
+  art.skulls,
+];
+const paths = (piece: Piece, set: number, theme: Theme) => {
+  const fill = pigment(theme, piece.color, set),
+    stroke = "#14191b",
+    dark = piece.color === "b";
+  if (set >= 3) {
+    const layers = styles[set - 3][piece.type];
+    const ink = dark ? "#eef3ff" : stroke;
+    return (
+      <G strokeLinejoin="round" strokeLinecap="round" fillRule="evenodd">
+        {layers.map(({ d, w, fill: kind }, i) => {
+          const body = kind === "color" || kind === "shade";
+          const hair = kind === "hair";
+          const line = hair
+            ? dark
+              ? fill
+              : "#af8461"
+            : set === 6
+              ? stroke
+              : ink;
+          return (
+            <Path
+              key={i}
+              d={d}
+              fill={
+                body
+                  ? fill
+                  : kind === "ink"
+                    ? line
+                    : kind === "light"
+                      ? "#ffffff"
+                      : "none"
+              }
+              fillRule="evenodd"
+              stroke={w ? line : "none"}
+              strokeWidth={w}
+              opacity={kind === "shade" ? 0.6 : 1}
+            />
+          );
+        })}
+      </G>
+    );
+  }
   return (
     <G
       stroke={stroke}
-      fill={set === 2 ? (piece.color === "w" ? "#ffeac5" : "#412922") : fill}
+      fill={fill}
       strokeWidth={set === 1 ? 2.5 : 2.1}
       strokeLinejoin="round"
       strokeLinecap="round"
@@ -74,10 +124,10 @@ export const Figure = React.memo(
     size,
     styleId,
   }: Piece & { size: number; styleId?: number }) => {
-    const { set } = useContext(Appearance);
+    const theme = useContext(Appearance);
     return (
       <Svg width={size} height={size} viewBox="0 0 50 50">
-        {paths({ type, color }, styleId ?? set)}
+        {paths({ type, color }, styleId ?? theme.set, theme)}
       </Svg>
     );
   },
@@ -89,7 +139,8 @@ const checks = Array.from({ length: 64 }, (_, i) =>
 ).join("");
 export const Tile = React.memo(
   ({ size, side, fen }: { size: number; side: Side; fen?: string }) => {
-    const { board, set } = useContext(Appearance);
+    const theme = useContext(Appearance);
+    const { board, set } = theme;
     return (
       <Svg width={size} height={size} viewBox="0 0 400 400">
         <Path fill={boards[board].light} d="M0 0H400V400H0Z" />
@@ -103,7 +154,17 @@ export const Tile = React.memo(
               const i = indexOf(p.square, side);
               return (
                 <G key={i} x={(i % 8) * 50} y={Math.floor(i / 8) * 50}>
-                  {paths(p, set)}
+                  {/* At 9px per square, use one silhouette instead of dozens of tiny details. */}
+                  {size <= 72 && set >= 3 ? (
+                    <Path
+                      d={shapes[p.type]}
+                      fill={pigment(theme, p.color)}
+                      stroke={p.color === "w" ? "#14191b" : "#eef3ff"}
+                      strokeWidth={2}
+                    />
+                  ) : (
+                    paths(p, set, theme)
+                  )}
                 </G>
               );
             })}

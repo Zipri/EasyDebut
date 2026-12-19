@@ -15,7 +15,7 @@ for (const side of ["w", "b"] as const) {
     for (let i = 0; i < 64; i++) assert.equal(indexOf(at(i, side), side), i);
   });
   const lines = lessons.filter((l) => l.sides.includes(side));
-  assert.equal(lines.length, 18);
+  assert.equal(lines.length, 28);
   for (const l of lines)
     test(l.title + " " + side, () => {
       const c = new Chess();
@@ -88,7 +88,50 @@ test("All themes round-trip and missing or stale preferences fall back to classi
   assert.deepEqual(readTheme({ board: -1, set: pieces.length }), defaults);
   boards.forEach((_, board) =>
     pieces.forEach((_, set) =>
-      assert.deepEqual(readTheme({ board, set }), { board, set }),
+      assert.deepEqual(readTheme({ board, set }), { ...defaults, board, set }),
     ),
   );
+});
+
+import { groups } from "../src/lesson";
+import art from "../src/sets.json";
+
+test("All original lessons keep their progress key and gain distinct variations", () => {
+  for (const original of catalog) {
+    const group = groups[original.id];
+    assert.equal(group[0].id, original.id);
+    assert.deepEqual(group[0].moves, original.moves);
+    assert.ok(group.length >= 3);
+    assert.ok(group.every((l) => l.sides === original.sides));
+    assert.equal(
+      new Set(group.map((l) => l.final.split(" ").slice(0, 4).join(" "))).size,
+      group.length,
+    );
+  }
+});
+test("Migrating older themes enables medium feedback and preserves styling", () => {
+  assert.deepEqual(readTheme({ board: 3, set: 2 }), {
+    board: 3,
+    set: 2,
+    w: 0,
+    b: 0,
+    vibration: true,
+    strength: 1,
+  });
+  assert.deepEqual(readTheme({ w: 9, b: -1, strength: 3 }), defaults);
+  for (const strength of [0, 1, 2])
+    for (const vibration of [true, false]) {
+      const prefs = { ...defaults, strength, vibration, w: 7, b: 4 };
+      assert.deepEqual(readTheme(JSON.parse(JSON.stringify(prefs))), prefs);
+    }
+});
+test("Imported pieces all have six complete, recolorable shapes", () => {
+  assert.equal(Object.keys(art).length, pieces.length - 3);
+  for (const set of Object.values(art)) {
+    assert.equal(Object.keys(set).sort().join(""), "bknpqr");
+    for (const layers of Object.values(set)) {
+      assert.ok(layers.some((layer) => layer.fill === "color"));
+      assert.ok(layers.every((layer) => layer.d.length > 0 && layer.w >= 0));
+    }
+  }
 });

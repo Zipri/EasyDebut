@@ -1,3 +1,5 @@
+import { pulse } from "./src/tactile";
+import license from "./src/credits.json";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -5,6 +7,7 @@ import {
   Pressable,
   StyleSheet,
   StatusBar,
+  Switch,
   ScrollView,
   BackHandler,
   Platform,
@@ -18,6 +21,8 @@ import {
 import Storage from "@react-native-async-storage/async-storage";
 import {
   Appearance,
+  palette,
+  pigment,
   Theme,
   boards,
   pieces,
@@ -26,6 +31,7 @@ import {
 } from "./src/theme";
 import {
   catalog,
+  groups,
   four,
   notes,
   Lesson,
@@ -81,6 +87,7 @@ function Bar({
   value: string;
   choose: (v: any) => void;
 }) {
+  const theme = React.useContext(Appearance);
   return (
     <View
       style={[
@@ -102,7 +109,7 @@ function Bar({
                 width: 16,
                 height: 16,
                 borderRadius: 10,
-                backgroundColor: id === "w" ? white : "#0c100f",
+                backgroundColor: pigment(theme, id),
                 borderColor: muted,
                 borderWidth: 1,
               }}
@@ -149,20 +156,29 @@ function Look({
   exit,
   side,
 }: { exit: () => void; side: Side } & Settings) {
+  const [tab, go] = useState(0),
+    [credits, expand] = useState(false);
   const { width, height } = useWindowDimensions();
   const size = Math.min(
-    width - 60,
-    Math.max(164, Math.floor(height * 0.31)),
-    300,
+    width - 50,
+    Math.max(138, Math.floor(height * 0.3)),
+    285,
   );
+  const update = (delta: Partial<Theme>, demo = false) => {
+    const next = { ...theme, ...delta };
+    change(next);
+    if (demo) pulse(next);
+  };
   return (
-    <ScrollView
-      contentContainerStyle={{
+    <View
+      style={{
+        flex: 1,
         width: "100%",
         maxWidth: 550,
         alignSelf: "center",
-        padding: 18,
-        gap: 15,
+        paddingHorizontal: 15,
+        paddingVertical: 10,
+        gap: 12,
       }}
     >
       <View style={s.row}>
@@ -170,11 +186,11 @@ function Look({
           <Icon name="back" />
         </Pressable>
         <Label bold size={21}>
-          Оформление
+          Настройки
         </Label>
         <Pressable
           style={{ marginLeft: "auto" }}
-          hitSlop={9}
+          hitSlop={8}
           onPress={() => change(defaults)}
         >
           <Label size={14} color={lime}>
@@ -183,84 +199,270 @@ function Look({
         </Pressable>
       </View>
       <View
-        style={{ borderRadius: 10, overflow: "hidden", alignSelf: "center" }}
+        style={[
+          s.row,
+          { gap: 3, padding: 3, borderRadius: 14, backgroundColor: panel },
+        ]}
       >
-        <Tile size={size} side={side} fen={four[0].moves[6].before} />
-      </View>
-      <Label bold size={17}>
-        Доска
-      </Label>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {boards.map((b, i) => (
+        {["Фигуры", "Цвета", "Доска", "Отклик"].map((t, i) => (
           <Pressable
-            key={b.title}
-            accessibilityRole="button"
-            accessibilityState={{ selected: theme.board === i }}
-            onPress={() => change({ ...theme, board: i })}
-            style={[
-              s.sample,
-              { flexBasis: "30%" },
-              theme.board === i && s.picked,
-            ]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === i }}
+            onPress={() => go(i)}
+            key={t}
+            style={[s.row, s.tab, tab === i && { backgroundColor: "#354038" }]}
           >
-            <View
-              style={{
-                flexDirection: "row",
-                overflow: "hidden",
-                borderRadius: 5,
-              }}
-            >
-              {[b.light, b.dark, b.light, b.dark].map((c, k) => (
-                <View
-                  key={k}
-                  style={{ width: 16, height: 20, backgroundColor: c }}
-                />
+            <Label bold color={tab === i ? lime : muted} size={13}>
+              {t}
+            </Label>
+          </Pressable>
+        ))}
+      </View>
+      <ScrollView
+        key={tab}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ gap: 14, paddingBottom: 16 }}
+      >
+        {tab !== 3 && (
+          <View
+            style={{
+              alignSelf: "center",
+              borderRadius: 10,
+              overflow: "hidden",
+            }}
+          >
+            <Tile side={side} size={size} fen={four[0].moves[6].before} />
+          </View>
+        )}
+        {tab === 0 && (
+          <>
+            <View style={{ flexWrap: "wrap", flexDirection: "row", gap: 7 }}>
+              {pieces.map((name, i) => (
+                <Pressable
+                  key={name}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: theme.set === i }}
+                  onPress={() => update({ set: i })}
+                  style={[
+                    s.sample,
+                    {
+                      flexBasis: "30%",
+                      flexGrow: 0,
+                      width: "32%",
+                      minWidth: "31.5%",
+                    },
+                    theme.set === i && s.picked,
+                  ]}
+                >
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      borderRadius: 6,
+                      backgroundColor: boards[theme.board].light,
+                    }}
+                  >
+                    <Figure styleId={i} size={34} type="n" color="b" />
+                    <Figure styleId={i} size={34} type="q" color="w" />
+                  </View>
+                  <Label size={12} color={theme.set === i ? lime : white}>
+                    {name}
+                  </Label>
+                </Pressable>
               ))}
             </View>
-            <Label size={12} color={theme.board === i ? lime : white}>
-              {b.title}
-            </Label>
-          </Pressable>
-        ))}
-      </View>
-      <Label bold size={17}>
-        Фигуры
-      </Label>
-      <View style={[s.row, { gap: 6 }]}>
-        {pieces.map((name, i) => (
-          <Pressable
-            key={name}
-            accessibilityRole="button"
-            accessibilityState={{ selected: theme.set === i }}
-            onPress={() => change({ ...theme, set: i })}
-            style={[s.sample, theme.set === i && s.picked]}
-          >
-            <View
-              style={{
-                flexDirection: "row",
-                backgroundColor: boards[theme.board].light,
-                borderRadius: 6,
-              }}
-            >
-              <Figure styleId={i} size={33} type="n" color="b" />
-              <Figure styleId={i} size={33} type="q" color="w" />
+            <Pressable onPress={() => expand(!credits)}>
+              <Label center size={13} color={muted}>
+                Авторы и лицензии {credits ? "−" : "+"}
+              </Label>
+            </Pressable>
+            {credits && (
+              <Label color={muted} size={12}>
+                «Карамель» · RhosGFX (CC0 1.0), lichess.org.{"\n"}Spatial,
+                Fantasy, Celtic, Eyes, Freak, Skulls · Maurizio Monge,
+                github.com/maurimo/chess-art. Контуры адаптированы для смены
+                цвета.{"\n\n"}
+                {license.mit}
+              </Label>
+            )}
+          </>
+        )}
+        {tab === 1 &&
+          (["w", "b"] as const).map((c) => (
+            <View key={c} style={[s.card, { marginBottom: 0 }]}>
+              <View style={s.row}>
+                <Figure size={32} color={c} type="k" />
+                <Label bold>{c === "w" ? "Белые" : "Чёрные"}</Label>
+                <View style={{ flex: 1 }} />
+                <Label color={muted} size={13}>
+                  {theme[c] === 0 ? "Исходный" : palette[c][theme[c]][0]}
+                </Label>
+              </View>
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                }}
+              >
+                {palette[c].map(([name, value], i) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={name}
+                    accessibilityState={{ selected: theme[c] === i }}
+                    key={name}
+                    style={{
+                      flex: 1,
+                      height: 43,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                    onPress={() => update({ [c]: i })}
+                  >
+                    <View
+                      style={{
+                        width: Math.min(32, (width - 64) / 8 - 3),
+                        aspectRatio: 1,
+                        borderRadius: 20,
+                        borderWidth: 1,
+                        borderColor: "#ffffff55",
+                        backgroundColor: i
+                          ? value
+                          : pigment({ ...theme, [c]: 0 }, c),
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {i === theme[c] && (
+                        <Icon
+                          name="check"
+                          size={18}
+                          color={c === "w" ? bg : white}
+                        />
+                      )}
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
             </View>
-            <Label size={12} color={theme.set === i ? lime : white}>
-              {name}
+          ))}
+        {tab === 2 && (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {boards.map((b, i) => (
+              <Pressable
+                key={b.title}
+                accessibilityRole="button"
+                accessibilityState={{ selected: theme.board === i }}
+                onPress={() => update({ board: i })}
+                style={[
+                  s.sample,
+                  { flexBasis: "30%" },
+                  theme.board === i && s.picked,
+                ]}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    overflow: "hidden",
+                    borderRadius: 4,
+                  }}
+                >
+                  {[b.light, b.dark, b.light, b.dark].map((c, k) => (
+                    <View
+                      key={k}
+                      style={{ width: 16, height: 25, backgroundColor: c }}
+                    />
+                  ))}
+                </View>
+                <Label size={13} color={theme.board === i ? lime : white}>
+                  {b.title}
+                </Label>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {tab === 3 && (
+          <>
+            <View style={[s.card, { gap: 14, marginBottom: 0 }]}>
+              <View style={[s.row, { justifyContent: "space-between" }]}>
+                <Label size={18} bold>
+                  Виброотклик
+                </Label>
+                <Switch
+                  accessibilityLabel="Виброотклик"
+                  value={theme.vibration}
+                  trackColor={{ true: "#55704b", false: "#3a4242" }}
+                  thumbColor={theme.vibration ? lime : muted}
+                  onValueChange={(v) => update({ vibration: v }, v)}
+                />
+              </View>
+              <Label color={muted}>
+                Один импульс после твоего верного хода, два — при ошибке.
+                Соперник ходит без вибрации.
+              </Label>
+            </View>
+            <View style={{ gap: 12, opacity: theme.vibration ? 1 : 0.45 }}>
+              <Label bold size={17}>
+                Сила вибрации
+              </Label>
+              <View style={[s.row, { gap: 6 }]}>
+                {["Слабая", "Средняя", "Сильная"].map((name, i) => (
+                  <Pressable
+                    key={name}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: theme.strength === i }}
+                    disabled={!theme.vibration}
+                    onPress={() => update({ strength: i }, true)}
+                    style={[s.sample, theme.strength === i && s.picked]}
+                  >
+                    <View
+                      style={[
+                        s.row,
+                        { height: 25, gap: 3, alignItems: "flex-end" },
+                      ]}
+                    >
+                      {[0, 1, 2].map((j) => (
+                        <View
+                          key={j}
+                          style={{
+                            height: 9 + 7 * j,
+                            width: 6,
+                            borderRadius: 3,
+                            backgroundColor: j <= i ? lime : "#47534b",
+                          }}
+                        />
+                      ))}
+                    </View>
+                    <Label size={13}>{name}</Label>
+                  </Pressable>
+                ))}
+              </View>
+              <Pressable
+                disabled={!theme.vibration}
+                onPress={() => pulse(theme, true)}
+                style={[s.card, { marginBottom: 0 }]}
+              >
+                <Label center color={lime}>
+                  Проверить двойной импульс
+                </Label>
+              </Pressable>
+            </View>
+            <Label color={muted} size={13}>
+              Если телефон не поддерживает регулировку амплитуды, меняется
+              длительность импульса. Для отклика нужна включённая системная
+              вибрация касаний.
             </Label>
-          </Pressable>
-        ))}
-      </View>
+          </>
+        )}
+      </ScrollView>
       <Pressable style={s.primary} onPress={exit}>
-        <Label center bold color={bg}>
+        <Label bold center color={bg}>
           Готово
         </Label>
       </Pressable>
-    </ScrollView>
+    </View>
   );
 }
 function Home({ theme, change }: Settings) {
-  const [variants, setVariants] = useState(false),
+  const [variants, setVariants] = useState<Lesson>(),
     [look, showLook] = useState(false);
 
   const [side, setSide] = useState<Side>("w"),
@@ -296,7 +498,7 @@ function Home({ theme, change }: Settings) {
         return true;
       }
       if (!line && variants) {
-        setVariants(false);
+        setVariants(undefined);
         return true;
       }
       if (!line) return false;
@@ -310,14 +512,13 @@ function Home({ theme, change }: Settings) {
   if (!ready) return null;
   if (look)
     return <Look {...{ theme, change, side }} exit={() => showLook(false)} />;
-  const list = (variants ? four : catalog).filter((l) =>
-    l.sides.includes(side),
-  );
-  const completed = four.filter((l) => counts[l.id + side]).length;
+  const list = variants
+    ? groups[variants.id]
+    : catalog.filter((l) => l.sides.includes(side));
+  const completed = (l: Lesson) =>
+    groups[l.id].filter((x) => counts[x.id + side]).length;
   const progress = list.filter((l) =>
-    l.id === "four" && !variants
-      ? completed === four.length
-      : counts[l.id + side],
+    variants ? counts[l.id + side] : completed(l) === groups[l.id].length,
   ).length;
   if (line)
     return (
@@ -327,7 +528,7 @@ function Home({ theme, change }: Settings) {
         exit={() => open(undefined)}
         home={() => {
           open(undefined);
-          setVariants(false);
+          setVariants(undefined);
         }}
         reset={(m) => {
           setMode(m);
@@ -343,7 +544,7 @@ function Home({ theme, change }: Settings) {
     );
   return (
     <ScrollView
-      key={String(variants)}
+      key={variants?.id ?? "home"}
       contentContainerStyle={{
         width: "100%",
         maxWidth: 620,
@@ -358,14 +559,14 @@ function Home({ theme, change }: Settings) {
           <>
             <Pressable
               accessibilityLabel="К дебютам"
-              onPress={() => setVariants(false)}
+              onPress={() => setVariants(undefined)}
               style={s.icon}
             >
               <Icon name="back" />
             </Pressable>
             <View style={{ flex: 1 }}>
               <Label bold size={19}>
-                Дебют четырёх коней
+                {variants.title}
               </Label>
             </View>
           </>
@@ -389,19 +590,23 @@ function Home({ theme, change }: Settings) {
         <Pressable
           onPress={() => showLook(true)}
           style={[s.icon, { marginLeft: "auto" }]}
-          accessibilityLabel="Оформление"
+          accessibilityLabel="Настройки"
         >
           <Icon name="settings" color={lime} />
         </Pressable>
       </View>
-      <Bar
-        value={side}
-        choose={setSide}
-        options={[
-          ["w", "Белые"],
-          ["b", "Чёрные"],
-        ]}
-      />
+      {!variants || variants.sides === "wb" ? (
+        <Bar
+          value={side}
+          choose={setSide}
+          options={[
+            ["w", "Белые"],
+            ["b", "Чёрные"],
+          ]}
+        />
+      ) : (
+        <Label color={muted}>{side === "w" ? "За белых" : "За чёрных"}</Label>
+      )}
       <View
         style={[
           s.row,
@@ -421,7 +626,7 @@ function Home({ theme, change }: Settings) {
         </Label>
       )}
       {list.map((l) => {
-        const group = !variants && l.id === "four";
+        const group = !variants;
         const n = counts[l.id + side];
         return (
           <Pressable
@@ -429,7 +634,7 @@ function Home({ theme, change }: Settings) {
             accessibilityRole="button"
             onPress={() => {
               if (group) {
-                setVariants(true);
+                setVariants(l);
                 return;
               }
               open(l);
@@ -445,7 +650,11 @@ function Home({ theme, change }: Settings) {
               <Tile
                 size={72}
                 side={side}
-                fen={group ? l.moves[6].before : l.final}
+                fen={
+                  group
+                    ? l.moves[Math.min(6, l.moves.length - 1)].before
+                    : l.final
+                }
               />
             </View>
             <View style={{ flex: 1, gap: 5 }}>
@@ -453,12 +662,12 @@ function Home({ theme, change }: Settings) {
                 {l.title}
               </Label>
               <Label size={13} color={muted}>
-                {group ? "Выбери продолжение" : l.description}
+                {l.description}
               </Label>
               <View style={[s.row, { gap: 6 }]}>
                 {group ? (
                   <Label size={12} color={lime}>
-                    Варианты · {completed} из {four.length}
+                    Варианты · {completed(l)} из {groups[l.id].length}
                   </Label>
                 ) : (
                   <>
@@ -482,7 +691,7 @@ function Home({ theme, change }: Settings) {
         );
       })}
       <Label center size={12} color={muted}>
-        EasyDebut · 0.2.0
+        EasyDebut · 0.3.0
       </Label>
     </ScrollView>
   );
@@ -544,7 +753,7 @@ function Training({
   const note = notes(mode, line, ply, side);
   const [detail, detailSet] = useState(-1);
   const showReply = detail === ply && !!note?.reply;
-  const isFour = four.includes(line);
+  const theme = React.useContext(Appearance);
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
       <ScrollView
@@ -559,7 +768,7 @@ function Training({
         <View style={{ width: Math.min(width - 24, 550), gap: 12 }}>
           <View style={[s.row, { justifyContent: "space-between" }]}>
             <Pressable
-              accessibilityLabel={isFour ? "К вариантам" : "К дебютам"}
+              accessibilityLabel="К вариантам"
               onPress={exit}
               style={s.icon}
             >
@@ -617,7 +826,10 @@ function Training({
               show={show}
               explainLast={showReply}
               enabled={!done}
-              onResult={dispatch}
+              onResult={(action) => {
+                if (action !== "reply") pulse(theme, action === "miss");
+                dispatch(action);
+              }}
             />
           </View>
           <View
@@ -735,13 +947,13 @@ function Training({
                 </Label>
               </Pressable>
             )}
-            {isFour && (
+            {
               <Pressable onPress={exit}>
                 <Label center color={lime}>
                   Другой вариант
                 </Label>
               </Pressable>
-            )}
+            }
             <Pressable onPress={home}>
               <Label center>К списку дебютов</Label>
             </Pressable>

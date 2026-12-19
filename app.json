@@ -2,13 +2,14 @@
   "expo": {
     "name": "EasyDebut",
     "slug": "easydebut",
-    "version": "0.2.0",
+    "plugins": ["./plugins/withTactile"],
+    "version": "0.3.0",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#101413",
     "android": {
       "package": "com.zipri.easydebut",
-      "versionCode": 2,
-      "permissions": [],
+      "versionCode": 3,
+      "permissions": ["android.permission.VIBRATE"],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
