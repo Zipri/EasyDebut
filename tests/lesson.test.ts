@@ -116,6 +116,7 @@ test("Migrating older themes enables medium feedback and preserves styling", () 
     w: 0,
     b: 0,
     vibration: true,
+    cells: true,
     strength: 1,
   });
   assert.deepEqual(readTheme({ w: 9, b: -1, strength: 3 }), defaults);

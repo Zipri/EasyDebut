@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 await build({
   entryPoints: ["preview.tsx"],
   bundle: true,
+  loader: { ".webp": "dataurl" },
   alias: { "react-native": "react-native-web" },
   resolveExtensions: [
     ".web.tsx",
@@ -13,7 +14,7 @@ await build({
     ".js",
     ".json",
   ],
-  define: { __DEV__: "false" },
+  define: { global: "globalThis", __DEV__: "false" },
   minify: true,
   outfile: "dist/web/bundle.js",
 });

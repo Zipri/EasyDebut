@@ -1,3 +1,6 @@
+import { pulse } from "./tactile";
+import { Appearance } from "./theme";
+import { cross, Cell } from "./feedback";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -37,6 +40,7 @@ export function Board({
     () => new Chess(step?.before ?? lesson.final),
     [step, lesson],
   );
+  const theme = React.useContext(Appearance);
   const unit = size / 8;
   function point(pos: Pos) {
     const i = indexOf(pos, side);
@@ -54,6 +58,7 @@ export function Board({
     x: number;
     y: number;
     drag: boolean;
+    cell: Cell;
   } | null>(null);
   const result = useRef(onResult);
   result.current = onResult;
@@ -68,6 +73,7 @@ export function Board({
   }, []);
   function play(from: Pos, to: Pos, drag = false) {
     const verdict = classify(board, step, from, to);
+    if (step.color === side && verdict !== "illegal") pulse(theme, verdict);
     const a = point(from),
       b = point(to),
       right = verdict === "correct";
@@ -129,6 +135,7 @@ export function Board({
       y,
       source: own(pos) ? pos : undefined,
       drag: false,
+      cell: { col: Math.floor(x / unit), row: Math.floor(y / unit) },
     };
   }
   function slide(e: GestureResponderEvent) {
@@ -141,6 +148,16 @@ export function Board({
       select(g.source);
       move({ from: g.source });
       g.drag = true;
+      pulse(theme, "pick");
+    }
+    const { cell, steps } = cross(
+      g.cell,
+      e.nativeEvent.locationX / unit,
+      e.nativeEvent.locationY / unit,
+    );
+    if (steps) {
+      g.cell = cell;
+      pulse(theme, "cell", steps);
     }
     shift.setValue({ x: dx, y: dy });
   }
@@ -159,6 +176,7 @@ export function Board({
       return;
     }
     if (own(pos)) {
+      if (selected !== pos) pulse(theme, "pick");
       select(selected === pos ? undefined : pos);
       return;
     }

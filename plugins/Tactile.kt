@@ -22,21 +22,22 @@ class Tactile(private val ctx: ReactApplicationContext) : ReactContextBaseJavaMo
   override fun getName() = "EasyDebutTactile"
 
   @ReactMethod
-  fun pulse(strength: Double, error: Boolean) {
+  fun pulse(ms: Double, power: Double, repeats: Double, gap: Double) {
     // Haptics are optional, including on tablets without a motor.
     try {
       val motor = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
       if (!motor.hasVibrator() || Settings.System.getInt(ctx.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 0) return
-      val level = strength.toInt().coerceIn(0, 2)
+      val duration = ms.toLong().coerceIn(1, 60)
+      val amplitude = power.toInt().coerceIn(1, 255)
+      val count = repeats.toInt().coerceIn(1, 7)
+      val pause = gap.toLong().coerceIn(1, 80)
+      val timings = LongArray(count * 2) { if (it == 0) 0 else if (it % 2 == 0) pause else duration }
       if (Build.VERSION.SDK_INT >= 26 && motor.hasAmplitudeControl()) {
-        val amplitude = intArrayOf(70, 155, 255)[level]
-        val effect = if (error) VibrationEffect.createWaveform(longArrayOf(24, 53, 24), intArrayOf(amplitude, 0, amplitude), -1)
-                     else VibrationEffect.createOneShot(23, amplitude)
+        val effect = if (count == 1) VibrationEffect.createOneShot(duration, amplitude)
+                     else VibrationEffect.createWaveform(timings, IntArray(timings.size) { if (it % 2 == 0) 0 else amplitude }, -1)
         motor.vibrate(effect)
       } else {
-        val duration = longArrayOf(12, 24, 40)[level]
-        if (error) motor.vibrate(longArrayOf(0, duration, 53, duration), -1)
-        else motor.vibrate(duration)
+        if (count == 1) motor.vibrate(duration) else motor.vibrate(timings, -1)
       }
     } catch (_: RuntimeException) {
       // A vendor policy may forbid vibration.

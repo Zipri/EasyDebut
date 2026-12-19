@@ -1,3 +1,6 @@
+import { Week, Celebration } from "./src/Activity";
+import { History } from "./src/History";
+import { localDate, readDays, activity } from "./src/days";
 import { pulse } from "./src/tactile";
 import license from "./src/credits.json";
 import React, { useEffect, useRef, useState } from "react";
@@ -395,8 +398,8 @@ function Look({
                 />
               </View>
               <Label color={muted}>
-                Один импульс после твоего верного хода, два — при ошибке.
-                Соперник ходит без вибрации.
+                Лёгкий щелчок при выборе фигуры, более сильный при ходе. Двойной
+                сигнал при ошибке.
               </Label>
             </View>
             <View style={{ gap: 12, opacity: theme.vibration ? 1 : 0.45 }}>
@@ -435,20 +438,50 @@ function Look({
                   </Pressable>
                 ))}
               </View>
-              <Pressable
-                disabled={!theme.vibration}
-                onPress={() => pulse(theme, true)}
-                style={[s.card, { marginBottom: 0 }]}
-              >
-                <Label center color={lime}>
-                  Проверить двойной импульс
+              <View style={[s.card, { marginBottom: 0, gap: 6 }]}>
+                <View style={[s.row, { justifyContent: "space-between" }]}>
+                  <View style={{ flex: 1 }}>
+                    <Label bold>Щелчки по клеткам</Label>
+                  </View>
+                  <Switch
+                    accessibilityLabel="Щелчки по клеткам"
+                    disabled={!theme.vibration}
+                    value={theme.cells}
+                    trackColor={{ true: "#55704b", false: "#3a4242" }}
+                    thumbColor={theme.cells ? lime : muted}
+                    onValueChange={(v) => {
+                      update({ cells: v });
+                      if (v) pulse({ ...theme, cells: true }, "cell", 3);
+                    }}
+                  />
+                </View>
+                <Label color={muted} size={14}>
+                  При перетаскивании фигуры почувствуешь каждый переход на
+                  соседнюю клетку.
                 </Label>
-              </Pressable>
+              </View>
+              <Label bold size={17}>
+                Проверить отклик
+              </Label>
+              <View style={[s.row, { gap: 6 }]}>
+                {(["pick", "correct", "miss"] as const).map((signal, i) => (
+                  <Pressable
+                    key={signal}
+                    disabled={!theme.vibration}
+                    accessibilityRole="button"
+                    onPress={() => pulse(theme, signal)}
+                    style={s.sample}
+                  >
+                    <Label size={14} color={lime}>
+                      {["Выбор", "Ход", "Ошибка"][i]}
+                    </Label>
+                  </Pressable>
+                ))}
+              </View>
             </View>
             <Label color={muted} size={13}>
-              Если телефон не поддерживает регулировку амплитуды, меняется
-              длительность импульса. Для отклика нужна включённая системная
-              вибрация касаний.
+              Сила меняет длительность импульса и, если телефон поддерживает,
+              его амплитуду. Включи вибрацию касаний в настройках телефона.
             </Label>
           </>
         )}
@@ -467,6 +500,7 @@ function Home({ theme, change }: Settings) {
 
   const [side, setSide] = useState<Side>("w"),
     [line, open] = useState<Lesson>(),
+    [days, setDays] = useState<string[]>([]),
     [counts, setCounts] = useState<Counts>({}),
     [ready, readySet] = useState(false),
     [error, fail] = useState(false);
@@ -479,6 +513,7 @@ function Home({ theme, change }: Settings) {
           const saved = JSON.parse(raw);
           setSide(saved.side === "b" ? "b" : "w");
           setCounts(saved.counts ?? {});
+          setDays(readDays(saved.days));
           change(readTheme(saved.theme));
         }
       })
@@ -487,10 +522,10 @@ function Home({ theme, change }: Settings) {
   }, []);
   useEffect(() => {
     if (ready && !error)
-      Storage.setItem(key, JSON.stringify({ counts, side, theme })).catch(() =>
-        fail(true),
+      Storage.setItem(key, JSON.stringify({ counts, side, theme, days })).catch(
+        () => fail(true),
       );
-  }, [ready, side, counts, error, theme]);
+  }, [ready, side, counts, error, theme, days]);
   useEffect(() => {
     const back = () => {
       if (look) {
@@ -534,12 +569,17 @@ function Home({ theme, change }: Settings) {
           setMode(m);
           restart((x) => x + 1);
         }}
-        finish={() =>
+        finish={() => {
           setCounts((c) => ({
             ...c,
             [line.id + side]: (c[line.id + side] || 0) + 1,
-          }))
-        }
+          }));
+          const today = localDate();
+          if (days.includes(today)) return 0;
+          const next = [...days, today].sort();
+          setDays(next);
+          return activity(next, today).current;
+        }}
       />
     );
   return (
@@ -595,6 +635,11 @@ function Home({ theme, change }: Settings) {
           <Icon name="settings" color={lime} />
         </Pressable>
       </View>
+      {variants ? (
+        <History key={variants.id} id={variants.id} />
+      ) : (
+        <Week days={days} />
+      )}
       {!variants || variants.sides === "wb" ? (
         <Bar
           value={side}
@@ -691,7 +736,7 @@ function Home({ theme, change }: Settings) {
         );
       })}
       <Label center size={12} color={muted}>
-        EasyDebut · 0.3.0
+        EasyDebut · 0.4.0
       </Label>
     </ScrollView>
   );
@@ -711,12 +756,13 @@ function Training({
   exit: () => void;
   reset: (m: Mode) => void;
   home: () => void;
-  finish: () => void;
+  finish: () => number;
 }) {
   const { width, height } = useWindowDimensions(),
     ins = useSafeAreaInsets();
   const [stats, dispatch] = React.useReducer(transition, initial);
   const { ply, errors, hints, clean, streak, reveal } = stats;
+  const [celebrate, setCelebrate] = useState(0);
   const start = useRef(Date.now()),
     [secs, setSecs] = useState(0);
   const step = line.moves[ply],
@@ -738,7 +784,7 @@ function Training({
     : 0;
   useEffect(() => {
     if (done) {
-      finish();
+      setCelebrate(finish());
       setSecs(Math.round((Date.now() - start.current) / 1000));
     }
   }, [done]);
@@ -753,7 +799,6 @@ function Training({
   const note = notes(mode, line, ply, side);
   const [detail, detailSet] = useState(-1);
   const showReply = detail === ply && !!note?.reply;
-  const theme = React.useContext(Appearance);
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
       <ScrollView
@@ -826,10 +871,7 @@ function Training({
               show={show}
               explainLast={showReply}
               enabled={!done}
-              onResult={(action) => {
-                if (action !== "reply") pulse(theme, action === "miss");
-                dispatch(action);
-              }}
+              onResult={dispatch}
             />
           </View>
           <View
@@ -902,6 +944,7 @@ function Training({
             <Label center color={muted}>
               {line.title} · {secs} сек.
             </Label>
+            {celebrate > 0 && <Celebration days={celebrate} />}
             <View style={[s.row, { justifyContent: "space-around" }]}>
               {[
                 [

@@ -56,6 +56,7 @@ export const defaults = {
   w: 0,
   b: 0,
   vibration: true,
+  cells: true,
   strength: 1,
 };
 export type Theme = typeof defaults;
@@ -67,6 +68,7 @@ export function readTheme(value?: Partial<Theme>): Theme {
   return {
     w: index(value?.w, palette.w.length),
     b: index(value?.b, palette.b.length),
+    cells: value?.cells !== false,
     vibration: value?.vibration !== false,
     strength: [0, 1, 2].includes(value?.strength ?? -1) ? value!.strength! : 1,
     board: index(value?.board, boards.length),

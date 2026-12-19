@@ -1,0 +1,110 @@
+{
+  "four": {
+    "pic": "four",
+    "period": "Сан-Себастьян · 1912",
+    "title": "Кони вышли. Кто нарушит симметрию?",
+    "text": "Оба игрока выводят по два коня, и доска выглядит почти зеркально. В партии против Рудольфа Шпильмана Акиба Рубинштейн дал белому слону напасть на коня, а затем сам прыгнул этим конём в центр с ответной угрозой. Чёрные победили. Этот выпад ты встретишь в варианте Рубинштейна.",
+    "caption": "Акиба Рубинштейн",
+    "source": "https://www.365chess.com/game.php?gid=2637876",
+    "image": "https://commons.wikimedia.org/wiki/File:Akiba-RubinsteinC.jpg"
+  },
+  "italian": {
+    "pic": "italian",
+    "period": "Италия · XVII век",
+    "title": "Почему игра «тихая»?",
+    "text": "В начале XVII века итальянец Джоакино Греко уже разбирал позиции, где оба слона выходят навстречу друг другу. По-итальянски это начало называют Giuoco Piano — «тихая игра». А теперь посмотри, куда целится каждый слон. На пешку, которую пока защищает только король!",
+    "caption": "Страница рукописи Джоакино Греко",
+    "source": "https://www.chess.com/article/view/miniatures-at-giuoco-piano-italian",
+    "image": "https://commons.wikimedia.org/wiki/File:Greco_Manuscript_Example.png"
+  },
+  "italian-evans": {
+    "pic": "evans",
+    "period": "Лондон · 1820-е годы",
+    "title": "Пешка морского капитана",
+    "text": "Сойдя на берег в Лондоне, капитан Уильям Эванс сыграл с одним из сильнейших шахматистов своего времени — Александром Макдоннеллом. Он предложил слону пешку на фланге. Пока слон забирал её и отступал от новой угрозы, белые захватили центр. Так родилась идея гамбита Эванса.",
+    "caption": "Уильям Дэвис Эванс · 1790–1872",
+    "source": "https://www.chess.com/article/view/the-evans-gambit-a-history",
+    "image": "https://commons.wikimedia.org/wiki/File:Capt-Evans.jpg"
+  },
+  "scotch": {
+    "pic": "edin",
+    "period": "Эдинбург · 1824–1828",
+    "title": "Ход в почтовом конверте",
+    "text": "Клубы Эдинбурга и Лондона отправляли друг другу ходы по почте. В решающей пятой партии шотландцы уже третьим ходом атаковали центр пешкой перед ферзём. Партия принесла Эдинбургу победу в матче, а дебюту — шотландское имя.",
+    "caption": "Вид из Эдинбургского замка · 1890-е годы",
+    "source": "https://www.scottishcca.co.uk/history.html",
+    "image": "https://commons.wikimedia.org/wiki/File:Edinburgh_from_the_castle,_Scotland,_1890s.jpg"
+  },
+  "london": {
+    "pic": "london",
+    "period": "Лондон · 1922",
+    "title": "Система старше своего имени",
+    "text": "Ирландец Джеймс Мэзон ставил слона перед пешечной цепью ещё в XIX веке. Имя закрепилось за этой расстановкой после турнира в Лондоне в 1922 году. Понаблюдай за пешкой перед королём. Если двинуть её слишком рано, она закроет слону выход.",
+    "caption": "Клод Моне · «Темза ниже Вестминстера»",
+    "source": "https://en.chessbase.com/newsroom/post/james-mason-and-the-london-system?page=0",
+    "image": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_The_Thames_below_Westminster.jpg"
+  },
+  "spanish": {
+    "pic": "spanish",
+    "period": "Испания · 1561",
+    "title": "Зачем слону гоняться за конём?",
+    "text": "В 1561 году испанский священник Руй Лопес опубликовал книгу о шахматах. Его имя до сих пор носит начало с хитрой идеей. Слон нападает на коня, а настоящая цель — пешка в центре, которую этот конь защищает. Только не спеши её забирать!",
+    "caption": "Луиджи Муссини · Игра при испанском дворе",
+    "source": "https://www.chess.com/article/view/the-ruy-lopez-chess-opening-explained",
+    "image": "https://commons.wikimedia.org/wiki/File:Luigi_Mussini-_Leonardo_da_Cutro_e_Ruy_Lopez_giocano_a_scacchi_alla_corte_di_Spagna.jpg"
+  },
+  "queen": {
+    "pic": "queen",
+    "period": "Буэнос-Айрес · 1927",
+    "title": "Бесплатная пешка?",
+    "text": "Своим вторым ходом чемпион мира Хосе Рауль Капабланка предложил Александру Алехину пешку. Шла седьмая партия матча за титул. Если чёрные возьмут, они уступят белым место в центре, а пешку часто можно вернуть слоном. Алехин от подарка отказался. Партию всё равно выиграл Капабланка.",
+    "caption": "Хосе Рауль Капабланка · 1888–1942",
+    "source": "https://historicchessgames.com/games/world-championship-1927-capablanca-alekhine-7/",
+    "image": "https://commons.wikimedia.org/wiki/File:Jos%C3%A9_Ra%C3%BAl_Capablanca_1920.jpg"
+  },
+  "declined": {
+    "pic": "declined",
+    "period": "Буэнос-Айрес · 1927",
+    "title": "Один дебют почти на весь матч",
+    "text": "В матче за мировую корону Алехин и Капабланка сыграли 34 партии. В большинстве из них на доске возникал отказанный ферзевый гамбит. Зачем снова и снова идти на знакомую позицию? Сравни варианты ниже. Даже выбор поля для одного коня меняет план всей защиты.",
+    "caption": "Алехин и Капабланка на матче 1927 года",
+    "source": "https://www.chess.com/article/view/capablanca",
+    "image": "https://commons.wikimedia.org/wiki/File:Alekhine_Capablanca_WCC_1927.jpg"
+  },
+  "caro": {
+    "pic": "caro",
+    "period": "Европа · 1886",
+    "title": "Две фамилии, один ход",
+    "text": "Англичанин Горацио Каро и австриец Маркус Канн исследовали это начало в 1886 году. С виду чёрные тратят ход на маленький шаг пешки перед слоном. Но после размена в центре именно она вернёт пешку. Ферзю не придётся выходить под удар, а слону останется свободная дорога.",
+    "caption": "Горацио Каро · 1862–1920",
+    "source": "https://www.chess.com/openings/caro-kann-defense",
+    "image": "https://commons.wikimedia.org/wiki/File:Horatio_Caro.jpg"
+  },
+  "scandi": {
+    "pic": "scandi",
+    "period": "Валенсия · XV век",
+    "title": "Скандинавская защита в испанской поэме",
+    "text": "Один из древнейших примеров этого начала сохранился в валенсийской поэме «Шахматы любви». В ней партию разыгрывают Марс и Венера. Уже первым ходом чёрные атакуют белую пешку. Попробуй вернуть её ферзём и посмотри, как быстро белый конь заставит его отступить.",
+    "caption": "Первая страница «Шахмат любви» · факсимиле",
+    "source": "https://en.wikipedia.org/wiki/Scandinavian_Defense",
+    "image": "https://commons.wikimedia.org/wiki/File:Escacs_d%27amor_(1r).jpg"
+  },
+  "french": {
+    "pic": "paris",
+    "period": "Париж · 1834",
+    "title": "Как Париж выбирал первый ход",
+    "text": "Французская защита получила имя после матча по переписке между Парижем и Лондоном. Парижанин Жак Шамуийе убедил товарищей начать с короткого хода пешкой перед королём. Сначала белые получают место для двух пешек в центре. Уже на следующем ходу чёрные атакуют одну из них.",
+    "caption": "Собор Парижской Богоматери · 1890-е годы",
+    "source": "https://en.wikipedia.org/wiki/French_Defence",
+    "image": "https://commons.wikimedia.org/wiki/File:Notre_Dame,_interior,_Paris,_France-LCCN2001698530.jpg"
+  },
+  "french-winawer": {
+    "pic": "winawer",
+    "period": "Париж · 1867",
+    "title": "Проиграл партию, дал имя варианту",
+    "text": "На своём первом международном турнире Шимон Винавер сыграл так против Вильгельма Стейница и быстро проиграл. Другие шахматисты пробовали этот ход ещё раньше. Но за вариантом закрепилась фамилия Винавера. Попробуй сам отдать слона за коня и оставить сопернику две пешки на одной линии.",
+    "caption": "Шимон Винавер · 1838–1919",
+    "source": "https://www.sjakkbutikken.no/media/productimages/preview-french-winawer-move-move.pdf#page=6",
+    "image": "https://commons.wikimedia.org/wiki/File:Winawer,_Simon_%22-1%22_-_DPLA_-_85c27f7355fc241d730ffe93de0580e1_(cropped).jpg"
+  }
+}
