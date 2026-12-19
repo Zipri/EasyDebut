@@ -16,6 +16,7 @@ type Props = {
   side: Side;
   size: number;
   show: number;
+  explainLast: boolean;
   enabled: boolean;
   onResult: (a: "miss" | "correct" | "reply") => void;
 };
@@ -26,6 +27,7 @@ export function Board({
   side,
   size,
   show,
+  explainLast,
   enabled,
   onResult,
 }: Props) {
@@ -108,8 +110,7 @@ export function Board({
   }
   useEffect(() => {
     if (enabled && step && step.color !== side) {
-      const timer = setTimeout(() => play(step.from, step.to), 850);
-      return () => clearTimeout(timer);
+      play(step.from, step.to);
     }
   }, [step, enabled]);
   function square(x: number, y: number) {
@@ -181,9 +182,9 @@ export function Board({
   const legal = selected
     ? board.moves({ square: selected, verbose: true })
     : [];
-  function arrow() {
-    const a = point(step.from),
-      b = point(step.to),
+  function arrow(move: Lesson["moves"][number]) {
+    const a = point(move.from),
+      b = point(move.to),
       angle = Math.atan2(b.y - a.y, b.x - a.x),
       len = Math.hypot(b.x - a.x, b.y - a.y);
     const coords = (x: number, y: number) =>
@@ -231,7 +232,7 @@ export function Board({
         <Tile size={size} side={side} />
         {last && tint(last.from, "#d7e65266")}
         {last && tint(last.to, "#acd747ab")}
-        {show >= 1 && step && tint(step.from, "#ffb634b0")}
+        {show >= 1 && !explainLast && step && tint(step.from, "#ffb634b0")}
         {selected && tint(selected, "#7fe89ad9")}
         {wrong && tint(wrong, "#fa4141d9")}
         {legal.map(({ to, captured }) => (
@@ -286,7 +287,10 @@ export function Board({
               </Animated.View>
             );
           })}
-        {show === 2 && step && !moving && arrow()}
+        {show === 2 &&
+          step &&
+          !moving &&
+          arrow(explainLast && last ? last : step)}
       </View>
       <View
         collapsable={false}

@@ -1,4 +1,5 @@
 import { Chess, Square, Color } from "chess.js";
+import variations from "./four.json";
 import data from "./openings.json";
 export type Side = Color;
 export type Pos = Square;
@@ -26,8 +27,35 @@ export function compile(line: (typeof data)[number]) {
     final: chess.fen(),
   };
 }
-export const lessons = data.map(compile);
-export type Lesson = (typeof lessons)[number];
+export const catalog = data.map(compile);
+export type Lesson = (typeof catalog)[number];
+const base = data.find((l) => l.id === "four")!;
+export const four = [
+  {
+    ...catalog.find((l) => l.id === base.id)!,
+    title: "Шотландский · рокировка",
+    description: "Базовый размен и выход слона",
+  },
+  ...variations.map((v) =>
+    compile({
+      ...v,
+      sides: "wb",
+      moves: [...base.moves.slice(0, v.prefix), ...v.moves],
+    }),
+  ),
+];
+export const lessons = [...catalog.filter((l) => l.id !== base.id), ...four];
+export function notes(mode: Mode, line: Lesson, ply: number, side: Side) {
+  if (mode !== "study") return null;
+  const step = line.moves[ply];
+  if (step && step.color !== side) return null;
+  const last = line.moves[ply - 1];
+  return {
+    own: step?.why,
+    reply: last && last.color !== side ? last.why : undefined,
+  };
+}
+
 export const initial = {
   ply: 0,
   errors: 0,

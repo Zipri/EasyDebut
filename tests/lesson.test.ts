@@ -15,7 +15,7 @@ for (const side of ["w", "b"] as const) {
     for (let i = 0; i < 64; i++) assert.equal(indexOf(at(i, side), side), i);
   });
   const lines = lessons.filter((l) => l.sides.includes(side));
-  assert.equal(lines.length, 6);
+  assert.equal(lines.length, 18);
   for (const l of lines)
     test(l.title + " " + side, () => {
       const c = new Chess();
@@ -54,4 +54,41 @@ test("Hints and errors reset only after success", () => {
   assert.equal(s.errors, 2);
   assert.equal(s.clean, 0);
   assert.equal(s.reveal, false);
+});
+import { catalog, four, notes } from "../src/lesson";
+import { boards, pieces, readTheme, defaults } from "../src/theme";
+
+test("The original Four Knights key remains playable, with thirteen distinct lines", () => {
+  assert.equal(four.length, 13);
+  assert.equal(four[0].id, "four");
+  assert.equal(four[0].final, catalog.find((l) => l.id === "four")!.final);
+  assert.equal(new Set(lessons.map((l) => l.id)).size, lessons.length);
+  assert.equal(new Set(four.map((l) => l.final)).size, four.length);
+  for (const l of four) {
+    assert.equal(l.sides, "wb");
+    assert.equal(l.moves[5].after, four[0].moves[5].after);
+  }
+});
+test("Practice stays silent; every study move has a readable explanation", () => {
+  for (const l of lessons)
+    for (const side of ["b", "w"] as const) {
+      if (!l.sides.includes(side)) continue;
+      for (let ply = 0; ply <= l.moves.length; ply++) {
+        assert.equal(notes("practice", l, ply, side), null);
+        const n = notes("study", l, ply, side);
+        if (l.moves[ply]?.color === side)
+          assert.equal(n?.own, l.moves[ply].why);
+        if (ply > 0 && l.moves[ply - 1].color !== side)
+          assert.equal(n?.reply, l.moves[ply - 1].why);
+      }
+    }
+});
+test("All themes round-trip and missing or stale preferences fall back to classic", () => {
+  assert.deepEqual(readTheme(), defaults);
+  assert.deepEqual(readTheme({ board: -1, set: pieces.length }), defaults);
+  boards.forEach((_, board) =>
+    pieces.forEach((_, set) =>
+      assert.deepEqual(readTheme({ board, set }), { board, set }),
+    ),
+  );
 });

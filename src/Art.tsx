@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useContext } from "react";
+import { Appearance, boards } from "./theme";
 import Svg, { Path, G } from "react-native-svg";
 import { Chess, Piece } from "chess.js";
 import { Side, indexOf } from "./lesson";
@@ -19,34 +20,67 @@ const accents = {
   r: "M16 20H34M18 33H32",
   p: "M19 35H31",
 };
-export const paths = (piece: Piece) => {
+const modern = {
+  p: "M15 38L21 23L16 17L19 9H31L34 17L29 23L35 38Z",
+  r: "M10 8H17V14H21V8H29V14H33V8H40V19L32 25L37 39H13L18 25L10 19Z",
+  n: "M10 39L25 22L10 26L6 20L19 7H30L26 3L39 9L34 12L42 39Z",
+  b: "M12 39L20 27L14 18L25 4L36 18L30 27L38 39Z",
+  q: "M13 39L6 10L18 21L25 4L32 21L44 10L37 39Z",
+  k: "M14 39L9 16H22V12H17V6H22V2H28V6H33V12H28V16H41L36 39Z",
+};
+const vintage = {
+  p: "M13 39Q22 34 21 24H16V21H20A8 8 0 1 1 30 21H34V24H29Q28 34 37 39Z",
+  r: "M10 6H16V12H22V6H28V12H34V6H40V18L33 22Q29 33 39 39H11Q21 33 17 22L10 18Z",
+  n: "M11 39Q11 34 21 29Q27 25 26 19Q20 21 18 26L9 29Q5 26 6 22L16 10L15 4L22 7Q41 4 43 27L39 25L41 31L37 30L39 39Z",
+  b: "M12 39Q22 33 19 29H15V26H18Q9 20 23 10A4 4 0 1 1 27 10Q41 20 32 26H35V29H31Q28 33 38 39Z",
+  q: "M12 39Q20 32 7 15A3 3 0 1 1 10 13L18 23L15 11A3 3 0 1 1 18 10L22 22L24 8A3 3 0 1 1 26 8L28 22L32 10A3 3 0 1 1 35 11L32 23L40 13A3 3 0 1 1 43 15Q30 32 38 39Z",
+  k: "M13 39Q18 34 12 29C1 17 12 10 21 18L23 14V10H19V6H23V2H27V6H31V10H27V14L29 18C38 10 49 17 38 29Q32 34 37 39Z",
+};
+const sets = [shapes, modern, vintage];
+export const paths = (piece: Piece, set: number) => {
   const fill = piece.color === "w" ? "#fffcf1" : "#20262b",
     stroke = "#14191b";
   return (
     <G
       stroke={stroke}
-      fill={fill}
-      strokeWidth={2.1}
+      fill={set === 2 ? (piece.color === "w" ? "#ffeac5" : "#412922") : fill}
+      strokeWidth={set === 1 ? 2.5 : 2.1}
       strokeLinejoin="round"
       strokeLinecap="round"
     >
-      <Path d={shapes[piece.type]} />
+      <Path d={sets[set][piece.type]} />
       <Path
         d={accents[piece.type]}
         fill="none"
         stroke={piece.color === "w" ? stroke : "#e2e8de"}
         strokeWidth={1.8}
       />
-      <Path d="M13 39H37L40 44H10Z" />
+      <Path
+        d={
+          set === 1
+            ? "M10 39H40V44H10Z"
+            : set === 2
+              ? "M12 38H38Q43 38 42 44H8Q7 38 12 38Z"
+              : "M13 39H37L40 44H10Z"
+        }
+      />
     </G>
   );
 };
 export const Figure = React.memo(
-  ({ type, color, size }: Piece & { size: number }) => (
-    <Svg width={size} height={size} viewBox="0 0 50 50">
-      {paths({ type, color })}
-    </Svg>
-  ),
+  ({
+    type,
+    color,
+    size,
+    styleId,
+  }: Piece & { size: number; styleId?: number }) => {
+    const { set } = useContext(Appearance);
+    return (
+      <Svg width={size} height={size} viewBox="0 0 50 50">
+        {paths({ type, color }, styleId ?? set)}
+      </Svg>
+    );
+  },
 );
 const checks = Array.from({ length: 64 }, (_, i) =>
   (i + Math.floor(i / 8)) % 2
@@ -54,25 +88,28 @@ const checks = Array.from({ length: 64 }, (_, i) =>
     : "",
 ).join("");
 export const Tile = React.memo(
-  ({ size, side, fen }: { size: number; side: Side; fen?: string }) => (
-    <Svg width={size} height={size} viewBox="0 0 400 400">
-      <Path fill="#d9e0ca" d="M0 0H400V400H0Z" />
-      <Path d={checks} fill="#759482" />
-      {fen &&
-        new Chess(fen)
-          .board()
-          .flat()
-          .map((p) => {
-            if (!p) return null;
-            const i = indexOf(p.square, side);
-            return (
-              <G key={i} x={(i % 8) * 50} y={Math.floor(i / 8) * 50}>
-                {paths(p)}
-              </G>
-            );
-          })}
-    </Svg>
-  ),
+  ({ size, side, fen }: { size: number; side: Side; fen?: string }) => {
+    const { board, set } = useContext(Appearance);
+    return (
+      <Svg width={size} height={size} viewBox="0 0 400 400">
+        <Path fill={boards[board].light} d="M0 0H400V400H0Z" />
+        <Path d={checks} fill={boards[board].dark} />
+        {fen &&
+          new Chess(fen)
+            .board()
+            .flat()
+            .map((p) => {
+              if (!p) return null;
+              const i = indexOf(p.square, side);
+              return (
+                <G key={i} x={(i % 8) * 50} y={Math.floor(i / 8) * 50}>
+                  {paths(p, set)}
+                </G>
+              );
+            })}
+      </Svg>
+    );
+  },
 );
 export function Icon({
   name,
@@ -97,6 +134,8 @@ export function Icon({
   );
 }
 const icons = {
+  settings:
+    "M3 6H8M12 6H21M3 18H13M17 18H21M3 12H15M19 12H21M8 6A2 2 0 1 0 12 6A2 2 0 1 0 8 6M15 12A2 2 0 1 0 19 12A2 2 0 1 0 15 12M13 18A2 2 0 1 0 17 18A2 2 0 1 0 13 18",
   back: "M19 12H5M12 5L5 12L12 19",
   next: "M9 6L15 12L9 18",
   reset: "M4 5V11H10M4 11A8 8 0 1 1 6 18",
