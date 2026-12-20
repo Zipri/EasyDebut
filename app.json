@@ -3,13 +3,17 @@
     "name": "EasyDebut",
     "slug": "easydebut",
     "plugins": ["./plugins/withTactile"],
-    "version": "0.4.0",
+    "version": "0.5.0",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#101413",
     "android": {
       "package": "com.zipri.easydebut",
-      "versionCode": 4,
-      "permissions": ["android.permission.VIBRATE"],
+      "versionCode": 5,
+      "permissions": [
+        "android.permission.VIBRATE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED"
+      ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",

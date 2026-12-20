@@ -57,20 +57,49 @@ export const defaults = {
   b: 0,
   vibration: true,
   cells: true,
-  strength: 1,
+  pick: 40,
+  cell: 20,
+  correct: 60,
+  miss: 70,
+  sound: true,
+  volume: 55,
+  errorSound: true,
+  coordinates: true,
+  speed: 100,
+  remind: false,
+  minute: 1140,
 };
 export type Theme = typeof defaults;
-export function readTheme(value?: Partial<Theme>): Theme {
+export function readTheme(
+  value?: Partial<Theme> & { strength?: number },
+): Theme {
   const index = (n: unknown, length: number) =>
     typeof n === "number" && Number.isInteger(n) && n >= 0 && n < length
       ? n
       : 0;
+  const number = (n: unknown, fallback: number, min = 0, max = 100) =>
+    typeof n === "number" && Number.isInteger(n) && n >= min && n <= max
+      ? n
+      : fallback;
+  const previous = number(value?.strength, 1, 0, 2);
+  const old = (base: number) =>
+    Math.min(100, Math.round(base * [0.55, 1, 1.5][previous]));
   return {
+    pick: number(value?.pick, old(40)),
+    cell: number(value?.cell, old(20)),
+    correct: number(value?.correct, old(60)),
+    miss: number(value?.miss, old(70)),
+    sound: value?.sound !== false,
+    volume: number(value?.volume, 55),
+    errorSound: value?.errorSound !== false,
+    coordinates: value?.coordinates !== false,
+    speed: number(value?.speed, 100, 50, 200),
+    remind: value?.remind === true,
+    minute: number(value?.minute, 1140, 0, 1439),
     w: index(value?.w, palette.w.length),
     b: index(value?.b, palette.b.length),
     cells: value?.cells !== false,
     vibration: value?.vibration !== false,
-    strength: [0, 1, 2].includes(value?.strength ?? -1) ? value!.strength! : 1,
     board: index(value?.board, boards.length),
     set: index(value?.set, pieces.length),
   };

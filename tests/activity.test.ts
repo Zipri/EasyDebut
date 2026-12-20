@@ -83,7 +83,7 @@ test("Jitter near an edge stays silent, reversing direction is counted", () => {
 test("Levels change amplitude AND duration on all gestures. Muting ticks preserves moves", () => {
   for (const event of ["pick", "correct", "miss", "cell"] as const) {
     const levels = [0, 1, 2].map((strength) =>
-      pattern({ ...defaults, strength }, event)!,
+      pattern(readTheme({ strength }), event)!,
     );
     for (let i = 1; i < 3; i++) {
       assert.ok(levels[i].ms > levels[i - 1].ms);

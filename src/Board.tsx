@@ -1,3 +1,4 @@
+import { sound } from "./services";
 import { pulse } from "./tactile";
 import { Appearance } from "./theme";
 import { cross, Cell } from "./feedback";
@@ -21,7 +22,8 @@ type Props = {
   show: number;
   explainLast: boolean;
   enabled: boolean;
-  onResult: (a: "miss" | "correct" | "reply") => void;
+  match: (from: Pos, to: Pos) => Lesson | undefined;
+  onResult: (a: "miss" | "correct" | "reply", line?: Lesson) => void;
 };
 const native = Platform.OS !== "web";
 export function Board({
@@ -32,6 +34,7 @@ export function Board({
   show,
   explainLast,
   enabled,
+  match,
   onResult,
 }: Props) {
   const step = lesson.moves[ply],
@@ -48,8 +51,18 @@ export function Board({
   }
   const [selected, select] = useState<Pos>(),
     [wrong, flash] = useState<Pos>();
-  const [moving, move] = useState<{ from: Pos; to?: Pos; rook?: Pos }>();
-  const shift = useRef(new Animated.ValueXY()).current;
+  type Motion = {
+    from: Pos;
+    rook?: Pos;
+    shift: Animated.ValueXY;
+    rookShift?: Animated.Value;
+    animation?: Animated.CompositeAnimation;
+    finish?: () => void;
+  };
+  const [moving, move] = useState<Motion>();
+  // Only the live drag is driven by JS. Every landing starts with fresh native values.
+  const finger = useRef(new Animated.ValueXY()).current;
+  const offset = useRef({ x: 0, y: 0 });
   const busy = useRef(false),
     active = useRef(true);
   const gesture = useRef<{
@@ -68,11 +81,24 @@ export function Board({
     return () => {
       active.current = false;
       clearTimeout(clear.current);
-      shift.stopAnimation();
+      finger.stopAnimation();
     };
   }, []);
+  useEffect(() => {
+    if (!moving?.animation) return;
+    const animation = moving.animation;
+    let live = true;
+    animation.start(({ finished }) => {
+      if (live && active.current && finished) moving.finish?.();
+    });
+    return () => {
+      live = false;
+      animation.stop();
+    };
+  }, [moving]);
   function play(from: Pos, to: Pos, drag = false) {
-    const verdict = classify(board, step, from, to);
+    const branch = step.color === side ? match(from, to) : lesson;
+    const verdict = classify(board, branch?.moves[ply] ?? step, from, to);
     if (step.color === side && verdict !== "illegal") pulse(theme, verdict);
     const a = point(from),
       b = point(to),
@@ -84,17 +110,14 @@ export function Board({
     busy.current = true;
     select(undefined);
     clearTimeout(clear.current);
-    if (!drag) shift.setValue({ x: 0, y: 0 });
-    move({
-      from,
-      to: right ? to : undefined,
-      rook: castle ? (("h" + from[1]) as Pos) : undefined,
-    });
+    const shift = new Animated.ValueXY(drag ? offset.current : { x: 0, y: 0 });
+    const rookShift = castle ? new Animated.Value(0) : undefined;
+    const durationMs = (n: number) => Math.round((n * 100) / theme.speed);
     flash(verdict === "miss" ? to : undefined);
     const animate = (x: number, y: number, duration: number) =>
       Animated.timing(shift, {
         toValue: { x, y },
-        duration,
+        duration: durationMs(duration),
         useNativeDriver: native,
       });
     const anim = right
@@ -105,13 +128,43 @@ export function Board({
             animate(b.x - a.x, b.y - a.y, 130),
             animate(0, 0, 175),
           ]);
-    anim.start(({ finished }) => {
-      if (!active.current || !finished) return;
-      busy.current = false;
-      move(undefined);
-      if (verdict !== "illegal")
-        result.current(right && step.color !== side ? "reply" : verdict);
-      if (!right) clear.current = setTimeout(() => flash(undefined), 260);
+    const animation = rookShift
+      ? Animated.parallel([
+          anim,
+          Animated.timing(rookShift, {
+            toValue: a.x - b.x,
+            duration: durationMs(drag ? 85 : 235),
+            useNativeDriver: native,
+          }),
+        ])
+      : anim;
+    move({
+      from,
+      shift,
+      rookShift,
+      animation,
+      rook: castle ? (("h" + from[1]) as Pos) : undefined,
+      finish: () => {
+        busy.current = false;
+        move(undefined);
+        if (verdict !== "illegal") {
+          sound(
+            theme,
+            right
+              ? castle
+                ? "castle"
+                : board.get(to)
+                  ? "take"
+                  : "place"
+              : "miss",
+          );
+          result.current(
+            right && step.color !== side ? "reply" : verdict,
+            branch,
+          );
+        }
+        if (!right) clear.current = setTimeout(() => flash(undefined), 260);
+      },
     });
   }
   useEffect(() => {
@@ -146,7 +199,7 @@ export function Board({
     if (!g.drag && Math.hypot(dx, dy) < 6) return;
     if (!g.drag) {
       select(g.source);
-      move({ from: g.source });
+      move({ from: g.source, shift: finger });
       g.drag = true;
       pulse(theme, "pick");
     }
@@ -159,7 +212,8 @@ export function Board({
       g.cell = cell;
       pulse(theme, "cell", steps);
     }
-    shift.setValue({ x: dx, y: dy });
+    offset.current = { x: dx, y: dy };
+    finger.setValue(offset.current);
   }
   function end(e: GestureResponderEvent, cancel = false) {
     const g = gesture.current;
@@ -289,13 +343,22 @@ export function Board({
             const drag = p.square === moving?.from,
               rook = p.square === moving?.rook;
             const transform = drag
-              ? shift.getTranslateTransform()
+              ? moving!.shift.getTranslateTransform()
               : rook
-                ? [{ translateX: Animated.multiply(shift.x, -1) }]
+                ? [{ translateX: moving!.rookShift! }]
                 : [];
             return (
               <Animated.View
-                key={p.square}
+                key={
+                  p.square +
+                  (drag
+                    ? moving?.animation
+                      ? "-slide"
+                      : "-drag"
+                    : rook
+                      ? "-rook"
+                      : "")
+                }
                 style={[
                   box(p.square),
                   { zIndex: drag ? 3 : rook ? 2 : 1, transform },

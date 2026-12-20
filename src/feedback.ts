@@ -1,31 +1,14 @@
 import type { Theme } from "./theme";
 
-const profiles = {
-  pick: [
-    [8, 68],
-    [15, 125],
-    [25, 195],
-  ],
-  cell: [
-    [5, 55],
-    [9, 95],
-    [14, 145],
-  ],
-  correct: [
-    [15, 90],
-    [30, 175],
-    [55, 255],
-  ],
-  miss: [
-    [15, 90],
-    [30, 175],
-    [55, 255],
-  ],
-};
-export type Signal = keyof typeof profiles;
+export type Signal = "pick" | "cell" | "correct" | "miss";
 export function pattern(theme: Theme, event: Signal, steps = 1) {
   if (!theme.vibration || (event === "cell" && !theme.cells)) return;
-  const [ms, amplitude] = profiles[event][theme.strength];
+  const level = theme[event];
+  if (level === 0) return;
+  const ms = Math.round(
+    4 + level * (event === "cell" ? 0.2 : event === "pick" ? 0.32 : 0.5),
+  );
+  const amplitude = Math.round(35 + 2.2 * level);
   return {
     ms,
     amplitude,

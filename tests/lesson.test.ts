@@ -45,7 +45,7 @@ test("Off-line moves and blocked moves", () => {
 test("Hints and errors reset only after success", () => {
   let s = transition(initial, "miss");
   s = transition(transition(s, "hint"), "hint");
-  assert.equal(s.hints, 1);
+  assert.equal(s.hints, 2);
   s = transition(s, "miss");
   assert.equal(s.ply, 0);
   assert.equal(s.streak, 2);
@@ -53,7 +53,7 @@ test("Hints and errors reset only after success", () => {
   assert.equal(s.streak, 0);
   assert.equal(s.errors, 2);
   assert.equal(s.clean, 0);
-  assert.equal(s.reveal, false);
+  assert.equal(s.level, 0);
 });
 import { catalog, four, notes } from "../src/lesson";
 import { boards, pieces, readTheme, defaults } from "../src/theme";
@@ -111,18 +111,18 @@ test("All original lessons keep their progress key and gain distinct variations"
 });
 test("Migrating older themes enables medium feedback and preserves styling", () => {
   assert.deepEqual(readTheme({ board: 3, set: 2 }), {
+    ...defaults,
     board: 3,
     set: 2,
     w: 0,
     b: 0,
     vibration: true,
     cells: true,
-    strength: 1,
   });
   assert.deepEqual(readTheme({ w: 9, b: -1, strength: 3 }), defaults);
   for (const strength of [0, 1, 2])
     for (const vibration of [true, false]) {
-      const prefs = { ...defaults, strength, vibration, w: 7, b: 4 };
+      const prefs = { ...readTheme({ strength }), vibration, w: 7, b: 4 };
       assert.deepEqual(readTheme(JSON.parse(JSON.stringify(prefs))), prefs);
     }
 });

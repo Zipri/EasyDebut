@@ -90,7 +90,7 @@ export const initial = {
   errors: 0,
   streak: 0,
   hints: 0,
-  reveal: false,
+  level: 0,
   clean: 0,
 };
 export type Stats = typeof initial;
@@ -100,20 +100,25 @@ export function transition(
 ): Stats {
   switch (action) {
     case "miss":
-      return { ...state, streak: state.streak + 1, errors: state.errors + 1 };
+      return {
+        ...state,
+        streak: state.streak + 1,
+        errors: state.errors + 1,
+        level: Math.max(state.level, Math.min(3, state.streak)),
+      };
     case "hint":
-      return state.reveal || state.streak >= 3
+      return state.level >= 3
         ? state
-        : { ...state, hints: state.hints + 1, reveal: true };
+        : { ...state, hints: state.hints + 1, level: state.level + 1 };
     default:
       return {
         ...state,
         ply: state.ply + 1,
         clean:
           state.clean +
-          Number(action === "correct" && !state.streak && !state.reveal),
+          Number(action === "correct" && !state.streak && !state.level),
         streak: 0,
-        reveal: false,
+        level: 0,
       };
   }
 }

@@ -1,7 +1,10 @@
+import { BoardOptions, ResponseOptions, DailyOptions } from "./src/Controls";
+import { sound, syncReminder } from "./src/services";
+import { chooseLine, matchLine, hint, studied } from "./src/practice";
 import { Week, Celebration } from "./src/Activity";
 import { History } from "./src/History";
 import { localDate, readDays, activity } from "./src/days";
-import { pulse } from "./src/tactile";
+
 import license from "./src/credits.json";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -10,7 +13,7 @@ import {
   Pressable,
   StyleSheet,
   StatusBar,
-  Switch,
+  AppState,
   ScrollView,
   BackHandler,
   Platform,
@@ -158,7 +161,8 @@ function Look({
   change,
   exit,
   side,
-}: { exit: () => void; side: Side } & Settings) {
+  blocked,
+}: { exit: () => void; side: Side; blocked: boolean } & Settings) {
   const [tab, go] = useState(0),
     [credits, expand] = useState(false);
   const { width, height } = useWindowDimensions();
@@ -167,10 +171,9 @@ function Look({
     Math.max(138, Math.floor(height * 0.3)),
     285,
   );
-  const update = (delta: Partial<Theme>, demo = false) => {
+  const update = (delta: Partial<Theme>) => {
     const next = { ...theme, ...delta };
     change(next);
-    if (demo) pulse(next);
   };
   return (
     <View
@@ -202,23 +205,34 @@ function Look({
         </Pressable>
       </View>
       <View
-        style={[
-          s.row,
-          { gap: 3, padding: 3, borderRadius: 14, backgroundColor: panel },
-        ]}
+        style={{ gap: 3, padding: 3, borderRadius: 14, backgroundColor: panel }}
       >
-        {["Фигуры", "Цвета", "Доска", "Отклик"].map((t, i) => (
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === i }}
-            onPress={() => go(i)}
-            key={t}
-            style={[s.row, s.tab, tab === i && { backgroundColor: "#354038" }]}
-          >
-            <Label bold color={tab === i ? lime : muted} size={13}>
-              {t}
-            </Label>
-          </Pressable>
+        {[
+          ["Фигуры", "Цвета", "Доска"],
+          ["Звуки", "Вибрация", "Занятия"],
+        ].map((row, r) => (
+          <View key={r} style={[s.row, { gap: 3 }]}>
+            {row.map((t, j) => {
+              const i = r * 3 + j;
+              return (
+                <Pressable
+                  key={t}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: tab === i }}
+                  onPress={() => go(i)}
+                  style={[
+                    s.row,
+                    s.tab,
+                    tab === i && { backgroundColor: "#354038" },
+                  ]}
+                >
+                  <Label bold color={tab === i ? lime : muted} size={13}>
+                    {t}
+                  </Label>
+                </Pressable>
+              );
+            })}
+          </View>
         ))}
       </View>
       <ScrollView
@@ -226,7 +240,7 @@ function Look({
         style={{ flex: 1 }}
         contentContainerStyle={{ gap: 14, paddingBottom: 16 }}
       >
-        {tab !== 3 && (
+        {tab < 3 && (
           <View
             style={{
               alignSelf: "center",
@@ -382,109 +396,11 @@ function Look({
             ))}
           </View>
         )}
-        {tab === 3 && (
-          <>
-            <View style={[s.card, { gap: 14, marginBottom: 0 }]}>
-              <View style={[s.row, { justifyContent: "space-between" }]}>
-                <Label size={18} bold>
-                  Виброотклик
-                </Label>
-                <Switch
-                  accessibilityLabel="Виброотклик"
-                  value={theme.vibration}
-                  trackColor={{ true: "#55704b", false: "#3a4242" }}
-                  thumbColor={theme.vibration ? lime : muted}
-                  onValueChange={(v) => update({ vibration: v }, v)}
-                />
-              </View>
-              <Label color={muted}>
-                Лёгкий щелчок при выборе фигуры, более сильный при ходе. Двойной
-                сигнал при ошибке.
-              </Label>
-            </View>
-            <View style={{ gap: 12, opacity: theme.vibration ? 1 : 0.45 }}>
-              <Label bold size={17}>
-                Сила вибрации
-              </Label>
-              <View style={[s.row, { gap: 6 }]}>
-                {["Слабая", "Средняя", "Сильная"].map((name, i) => (
-                  <Pressable
-                    key={name}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: theme.strength === i }}
-                    disabled={!theme.vibration}
-                    onPress={() => update({ strength: i }, true)}
-                    style={[s.sample, theme.strength === i && s.picked]}
-                  >
-                    <View
-                      style={[
-                        s.row,
-                        { height: 25, gap: 3, alignItems: "flex-end" },
-                      ]}
-                    >
-                      {[0, 1, 2].map((j) => (
-                        <View
-                          key={j}
-                          style={{
-                            height: 9 + 7 * j,
-                            width: 6,
-                            borderRadius: 3,
-                            backgroundColor: j <= i ? lime : "#47534b",
-                          }}
-                        />
-                      ))}
-                    </View>
-                    <Label size={13}>{name}</Label>
-                  </Pressable>
-                ))}
-              </View>
-              <View style={[s.card, { marginBottom: 0, gap: 6 }]}>
-                <View style={[s.row, { justifyContent: "space-between" }]}>
-                  <View style={{ flex: 1 }}>
-                    <Label bold>Щелчки по клеткам</Label>
-                  </View>
-                  <Switch
-                    accessibilityLabel="Щелчки по клеткам"
-                    disabled={!theme.vibration}
-                    value={theme.cells}
-                    trackColor={{ true: "#55704b", false: "#3a4242" }}
-                    thumbColor={theme.cells ? lime : muted}
-                    onValueChange={(v) => {
-                      update({ cells: v });
-                      if (v) pulse({ ...theme, cells: true }, "cell", 3);
-                    }}
-                  />
-                </View>
-                <Label color={muted} size={14}>
-                  При перетаскивании фигуры почувствуешь каждый переход на
-                  соседнюю клетку.
-                </Label>
-              </View>
-              <Label bold size={17}>
-                Проверить отклик
-              </Label>
-              <View style={[s.row, { gap: 6 }]}>
-                {(["pick", "correct", "miss"] as const).map((signal, i) => (
-                  <Pressable
-                    key={signal}
-                    disabled={!theme.vibration}
-                    accessibilityRole="button"
-                    onPress={() => pulse(theme, signal)}
-                    style={s.sample}
-                  >
-                    <Label size={14} color={lime}>
-                      {["Выбор", "Ход", "Ошибка"][i]}
-                    </Label>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-            <Label color={muted} size={13}>
-              Сила меняет длительность импульса и, если телефон поддерживает,
-              его амплитуду. Включи вибрацию касаний в настройках телефона.
-            </Label>
-          </>
+        {tab === 2 && <BoardOptions {...{ theme, change }} />}
+        {(tab === 3 || tab === 4) && (
+          <ResponseOptions {...{ theme, change }} audio={tab === 3} />
         )}
+        {tab === 5 && <DailyOptions {...{ theme, change, blocked }} />}
       </ScrollView>
       <Pressable style={s.primary} onPress={exit}>
         <Label bold center color={bg}>
@@ -495,6 +411,8 @@ function Look({
   );
 }
 function Home({ theme, change }: Settings) {
+  const [blocked, setBlocked] = useState(false);
+  const [random, setRandom] = useState(false);
   const [variants, setVariants] = useState<Lesson>(),
     [look, showLook] = useState(false);
 
@@ -527,6 +445,26 @@ function Home({ theme, change }: Settings) {
       );
   }, [ready, side, counts, error, theme, days]);
   useEffect(() => {
+    if (!ready || error || Platform.OS !== "android") return;
+    let live = true;
+    const sync = () =>
+      syncReminder(theme.remind, theme.minute, days.includes(localDate()))
+        .then((ok) => {
+          if (live) setBlocked(theme.remind && !ok);
+        })
+        .catch(() => {
+          if (live) setBlocked(theme.remind);
+        });
+    sync();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") sync();
+    });
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, [ready, error, theme.remind, theme.minute, days]);
+  useEffect(() => {
     const back = () => {
       if (look) {
         showLook(false);
@@ -546,7 +484,12 @@ function Home({ theme, change }: Settings) {
   }, [line, look, variants]);
   if (!ready) return null;
   if (look)
-    return <Look {...{ theme, change, side }} exit={() => showLook(false)} />;
+    return (
+      <Look
+        {...{ theme, change, side, blocked }}
+        exit={() => showLook(false)}
+      />
+    );
   const list = variants
     ? groups[variants.id]
     : catalog.filter((l) => l.sides.includes(side));
@@ -555,24 +498,36 @@ function Home({ theme, change }: Settings) {
   const progress = list.filter((l) =>
     variants ? counts[l.id + side] : completed(l) === groups[l.id].length,
   ).length;
+  const preferred = studied(list, counts, side);
+  function shuffle() {
+    setRandom(true);
+    open(chooseLine(list, preferred));
+    setMode("practice");
+    restart((x) => x + 1);
+  }
   if (line)
     return (
       <Training
         key={session}
-        {...{ line, side, mode }}
+        {...{ line, side, mode, preferred }}
+        pool={random ? list : undefined}
         exit={() => open(undefined)}
         home={() => {
           open(undefined);
           setVariants(undefined);
         }}
         reset={(m) => {
+          if (random) {
+            shuffle();
+            return;
+          }
           setMode(m);
           restart((x) => x + 1);
         }}
-        finish={() => {
+        finish={(completedLine) => {
           setCounts((c) => ({
             ...c,
-            [line.id + side]: (c[line.id + side] || 0) + 1,
+            [completedLine.id + side]: (c[completedLine.id + side] || 0) + 1,
           }));
           const today = localDate();
           if (days.includes(today)) return 0;
@@ -670,6 +625,26 @@ function Home({ theme, change }: Settings) {
           Не удалось сохранить прогресс на устройстве
         </Label>
       )}
+      {variants && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={shuffle}
+          style={[s.card, s.row, { backgroundColor: "#29352c" }]}
+        >
+          <View style={{ flex: 1, gap: 4 }}>
+            <Label bold color={lime} size={16}>
+              Случайный вариант
+            </Label>
+            <Label size={13} color={white}>
+              {preferred.size >= 2
+                ? "Соперник выбирает из пройденных линий"
+                : "Соперник выбирает из всех линий"}{" "}
+              · Подойдёт любое продолжение из этого дебюта
+            </Label>
+          </View>
+          <Icon name="next" size={18} color={lime} />
+        </Pressable>
+      )}
       {list.map((l) => {
         const group = !variants;
         const n = counts[l.id + side];
@@ -682,6 +657,7 @@ function Home({ theme, change }: Settings) {
                 setVariants(l);
                 return;
               }
+              setRandom(false);
               open(l);
               setMode(n ? "practice" : "study");
             }}
@@ -736,13 +712,15 @@ function Home({ theme, change }: Settings) {
         );
       })}
       <Label center size={12} color={muted}>
-        EasyDebut · 0.4.0
+        EasyDebut · 0.5.0
       </Label>
     </ScrollView>
   );
 }
 function Training({
-  line,
+  line: first,
+  pool,
+  preferred,
   side,
   mode,
   exit,
@@ -751,17 +729,42 @@ function Training({
   finish,
 }: {
   line: Lesson;
+  pool?: Lesson[];
+  preferred: Set<string>;
   side: Side;
   mode: Mode;
   exit: () => void;
   reset: (m: Mode) => void;
   home: () => void;
-  finish: () => number;
+  finish: (line: Lesson) => number;
 }) {
   const { width, height } = useWindowDimensions(),
     ins = useSafeAreaInsets();
-  const [stats, dispatch] = React.useReducer(transition, initial);
-  const { ply, errors, hints, clean, streak, reveal } = stats;
+  const [line, setLine] = useState(first);
+  const theme = React.useContext(Appearance);
+  const [stats, setStats] = useState(initial);
+  const undo = useRef<(typeof initial)[]>([]);
+  const counted = useRef(false);
+  const [revision, bump] = useState(0);
+  const dispatch = (
+    action: Parameters<typeof transition>[1],
+    branch?: Lesson,
+  ) => {
+    if (action === "correct") {
+      if (mode === "study") undo.current.push(stats);
+      if (branch) setLine(branch);
+    }
+    setStats((prev) => transition(prev, action));
+  };
+  function previous() {
+    const snapshot = undo.current.pop();
+    if (!snapshot) return;
+    detailSet(-1);
+    setStats(snapshot);
+    setCelebrate(0);
+    bump((x) => x + 1);
+  }
+  const { ply, errors, hints, clean, streak, level } = stats;
   const [celebrate, setCelebrate] = useState(0);
   const start = useRef(Date.now()),
     [secs, setSecs] = useState(0);
@@ -772,21 +775,24 @@ function Training({
   const count = total(line, side),
     played = line.moves.slice(0, ply).filter((m) => m.color === side).length;
   const available = height - ins.top - ins.bottom;
+  const gutter = theme.coordinates ? 16 : 0;
   const size = Math.floor(
-    Math.min(width - 24, 550, Math.max(260, available - 282)),
+    Math.min(
+      width - 24 - gutter,
+      550 - gutter,
+      Math.max(230, available - (study ? 338 : 293) - gutter),
+    ),
   );
-  const show = mine
-    ? study || reveal || streak >= 3
-      ? 2
-      : streak === 2
-        ? 1
-        : 0
-    : 0;
+  const show = mine && (study || level === 3) ? 2 : 0;
   useEffect(() => {
-    if (done) {
-      setCelebrate(finish());
-      setSecs(Math.round((Date.now() - start.current) / 1000));
+    if (!done) return;
+    if (!counted.current) {
+      counted.current = true;
+      setCelebrate(finish(line));
     }
+    setSecs(Math.round((Date.now() - start.current) / 1000));
+    const timer = setTimeout(() => sound(theme, "finish"), 185);
+    return () => clearTimeout(timer);
   }, [done]);
   const err = mine && streak > 0;
   const headline = err
@@ -821,13 +827,15 @@ function Training({
             </Pressable>
             <View style={{ flex: 1 }}>
               <Label center size={16} bold>
-                {line.title}
+                {pool && !done ? "Случайный вариант" : line.title}
               </Label>
               <Label center size={13} color={muted}>
                 {side === "w" ? "Белые" : "Чёрные"} ·{" "}
                 {done
                   ? "Готово"
-                  : "Ход " + Math.min(played + 1, count) + " из " + count}
+                  : "Ход " +
+                    Math.min(played + 1, count) +
+                    (pool ? "" : " из " + count)}
               </Label>
             </View>
             <Pressable
@@ -838,32 +846,76 @@ function Training({
               <Icon name="reset" />
             </Pressable>
           </View>
-          <Bar
-            value={mode}
-            choose={(m) => {
-              if (m !== mode) reset(m);
+          {!pool && (
+            <Bar
+              value={mode}
+              choose={(m) => {
+                if (m !== mode) reset(m);
+              }}
+              options={[
+                ["study", "Изучение"],
+                ["practice", "Тренировка"],
+              ]}
+            />
+          )}
+          {!pool && (
+            <View style={[s.row, { gap: 5 }]}>
+              {Array.from({ length: count }, (_, i) => (
+                <View
+                  key={i}
+                  style={{
+                    flex: 1,
+                    height: 4,
+                    backgroundColor: i < played ? lime : "#36423c",
+                    borderRadius: 3,
+                  }}
+                />
+              ))}
+            </View>
+          )}
+          <View
+            style={{
+              alignSelf: "center",
+              paddingLeft: gutter,
+              paddingBottom: gutter,
             }}
-            options={[
-              ["study", "Изучение"],
-              ["practice", "Тренировка"],
-            ]}
-          />
-          <View style={[s.row, { gap: 5 }]}>
-            {Array.from({ length: count }, (_, i) => (
-              <View
-                key={i}
-                style={{
-                  flex: 1,
-                  height: 4,
-                  backgroundColor: i < played ? lime : "#36423c",
-                  borderRadius: 3,
-                }}
-              />
-            ))}
-          </View>
-          <View style={{ alignSelf: "center" }}>
+          >
+            {theme.coordinates &&
+              Array.from({ length: 8 }, (_, i) => (
+                <React.Fragment key={i}>
+                  <Text
+                    style={{
+                      position: "absolute",
+                      left: 0,
+                      top: ((i + 0.5) * size) / 8 - 8,
+                      fontSize: 12,
+                      color: muted,
+                      lineHeight: 16,
+                    }}
+                  >
+                    {side === "w" ? 8 - i : i + 1}
+                  </Text>
+                  <Text
+                    style={{
+                      position: "absolute",
+                      left: gutter + ((i + 0.5) * size) / 8 - 7,
+                      width: 14,
+                      textAlign: "center",
+                      bottom: 0,
+                      fontSize: 12,
+                      color: muted,
+                      lineHeight: 16,
+                    }}
+                  >
+                    {(side === "w" ? "abcdefgh" : "hgfedcba")[i]}
+                  </Text>
+                </React.Fragment>
+              ))}
             <Board
-              key={size}
+              key={size + "-" + revision}
+              match={(from, to) =>
+                pool ? matchLine(pool, line, ply, from, to, preferred) : line
+              }
               size={size}
               side={side}
               ply={ply}
@@ -877,7 +929,7 @@ function Training({
           <View
             style={[
               s.card,
-              { minHeight: study ? 155 : 54, marginBottom: 0, gap: 7 },
+              { minHeight: study ? 172 : 118, marginBottom: 0, gap: 7 },
             ]}
           >
             <View style={[s.row, { justifyContent: "space-between" }]}>
@@ -905,13 +957,41 @@ function Training({
                 >
                   <Icon name="hint" size={17} color="#ffca80" />
                   <Label size={13} color="#ffca80">
-                    Подсказка
+                    {level === 0
+                      ? "Подсказка"
+                      : level === 1
+                        ? "Ещё подсказка"
+                        : level === 2
+                          ? "Показать ход"
+                          : "Ход показан"}
                   </Label>
                 </Pressable>
               )}
             </View>
+            {!study && mine && level > 0 && (
+              <Label size={15}>
+                {level === 3
+                  ? "Попробуй ход, отмеченный стрелкой."
+                  : hint(step, level)}
+              </Label>
+            )}
             {note && mine && (
               <Label size={15}>{showReply ? note.reply : note.own}</Label>
+            )}
+            {study && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={previous}
+                disabled={!mine || !undo.current.length}
+                style={{
+                  opacity: mine && undo.current.length ? 1 : 0.4,
+                  paddingVertical: 7,
+                }}
+              >
+                <Label size={14} color={lime}>
+                  ← На ход назад
+                </Label>
+              </Pressable>
             )}
           </View>
         </View>
@@ -980,9 +1060,20 @@ function Training({
             )}
             <Pressable onPress={() => reset("practice")} style={s.primary}>
               <Label bold center color={bg}>
-                {study ? "Попробовать без стрелок" : "Повторить"}
+                {pool
+                  ? "Ещё случайный вариант"
+                  : study
+                    ? "Попробовать без стрелок"
+                    : "Повторить"}
               </Label>
             </Pressable>
+            {study && (
+              <Pressable onPress={previous}>
+                <Label center color={lime}>
+                  Вернуться к последнему ходу
+                </Label>
+              </Pressable>
+            )}
             {study && (
               <Pressable onPress={() => reset("study")}>
                 <Label center color={lime}>

@@ -1,20 +1,69 @@
-const { withMainApplication } = require("expo/config-plugins");
+const {
+  withMainApplication,
+  withAndroidManifest,
+  AndroidConfig,
+} = require("expo/config-plugins");
 const path = require("node:path"),
   fs = require("node:fs");
 module.exports = (config) =>
-  withMainApplication(config, (mod) => {
-    const app = mod.modResults;
-    const anchor = "PackageList(this).packages.apply {";
-    if (!app.contents.includes(anchor))
-      throw Error("Missing React package list");
-    if (!app.contents.includes("add(TactilePackage())"))
-      app.contents = app.contents.replace(
-        anchor,
-        anchor + "\n              add(TactilePackage())",
+  withMainApplication(
+    withAndroidManifest(config, (mod) => {
+      const app = AndroidConfig.Manifest.getMainApplicationOrThrow(
+        mod.modResults,
       );
-    fs.copyFileSync(
-      path.join(__dirname, "Tactile.kt"),
-      path.join(path.dirname(app.path), "Tactile.kt"),
-    );
-    return mod;
-  });
+      const name = ".DailyReminder";
+      app.receiver = [
+        ...(app.receiver || []).filter((r) => r.$["android:name"] !== name),
+        {
+          $: { "android:name": name, "android:exported": "false" },
+          "intent-filter": [
+            {
+              action: [
+                "BOOT_COMPLETED",
+                "MY_PACKAGE_REPLACED",
+                "TIME_SET",
+                "TIMEZONE_CHANGED",
+              ].map((a) => ({
+                $: { "android:name": "android.intent.action." + a },
+              })),
+            },
+          ],
+        },
+      ];
+      return mod;
+    }),
+    (mod) => {
+      const app = mod.modResults;
+      const anchor = "PackageList(this).packages.apply {";
+      if (!app.contents.includes(anchor))
+        throw Error("Missing React package list");
+      if (!app.contents.includes("add(TactilePackage())"))
+        app.contents = app.contents.replace(
+          anchor,
+          anchor + "\n              add(TactilePackage())",
+        );
+      for (const file of ["Tactile.kt", "TrainingServices.kt"])
+        fs.copyFileSync(
+          path.join(__dirname, file),
+          path.join(path.dirname(app.path), file),
+        );
+      const res = path.join(
+        mod.modRequest.platformProjectRoot,
+        "app/src/main/res",
+      );
+      for (const dir of ["raw", "drawable"])
+        fs.mkdirSync(path.join(res, dir), { recursive: true });
+      for (const file of fs
+        .readdirSync(path.join(__dirname, "cues"))
+        .filter((f) => f.endsWith(".ogg")))
+        fs.copyFileSync(
+          path.join(__dirname, "cues", file),
+          path.join(res, "raw", file),
+        );
+      fs.writeFileSync(
+        path.join(res, "drawable/ic_reminder.xml"),
+        `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#ffffffff" android:pathData="M3,2h4v3h3V2h4v3h3V2h4v7l-4,3v5H7v-5L3,9zM5,19h14v3H5z"/></vector>`,
+      );
+      return mod;
+    },
+  );
