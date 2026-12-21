@@ -1,3 +1,4 @@
+import { classics } from "../src/classics";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Chess } from "chess.js";
@@ -127,7 +128,7 @@ test("Migrating older themes enables medium feedback and preserves styling", () 
     }
 });
 test("Imported pieces all have six complete, recolorable shapes", () => {
-  assert.equal(Object.keys(art).length, pieces.length - 3);
+  assert.equal(Object.keys(art).length, pieces.length - 3 - classics.length);
   for (const set of Object.values(art)) {
     assert.equal(Object.keys(set).sort().join(""), "bknpqr");
     for (const layers of Object.values(set)) {
@@ -135,4 +136,19 @@ test("Imported pieces all have six complete, recolorable shapes", () => {
       assert.ok(layers.every((layer) => layer.d.length > 0 && layer.w >= 0));
     }
   }
+});
+test("Four original sets have complete, distinct profiles and details", () => {
+  assert.equal(classics.length, 4);
+  for (const set of classics) {
+    assert.equal(Object.keys(set).sort().join(""), "bknpqr");
+    for (const [body, detail] of Object.values(set)) {
+      assert.match(body, /^M.+Z$/);
+      assert.match(detail, /^M/);
+    }
+  }
+  assert.equal(
+    new Set(classics.flatMap((set) => Object.values(set).map(([body]) => body)))
+      .size,
+    24,
+  );
 });

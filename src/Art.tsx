@@ -1,3 +1,4 @@
+import { classics } from "./classics";
 import art from "./sets.json";
 import { pigment, Theme } from "./theme";
 import React, { useContext } from "react";
@@ -52,6 +53,43 @@ const paths = (piece: Piece, set: number, theme: Theme) => {
   const fill = pigment(theme, piece.color, set),
     stroke = "#14191b",
     dark = piece.color === "b";
+  if (set >= 10) {
+    const [body, engraving] = classics[set - 10][piece.type];
+    const ink = dark ? "#e2e8de" : stroke;
+    const base =
+      piece.type === "p" ? "M12 39H38L40 44H10Z" : "M10 39H40L43 44H7Z";
+    return (
+      <G
+        fill={fill}
+        stroke={stroke}
+        strokeWidth={set === 11 ? 2.7 : 2}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      >
+        <Path d={body} />
+        <Path
+          d={engraving}
+          strokeWidth={set === 11 ? 2.4 : 1.75}
+          stroke={ink}
+          fill="none"
+        />
+        <Path
+          d={
+            set === 12
+              ? piece.type === "p"
+                ? "M13 37H37A3.5 3.5 0 0 1 37 44H13A3.5 3.5 0 0 1 13 37Z"
+                : "M10 37H40A3.5 3.5 0 0 1 40 44H10A3.5 3.5 0 0 1 10 37Z"
+              : set === 11
+                ? "M10 39H40V44H10Z"
+                : base
+          }
+        />
+        {dark && set !== 11 && (
+          <Path d="M14 39H36" stroke={ink} strokeWidth={1.4} />
+        )}
+      </G>
+    );
+  }
   if (set >= 3) {
     const layers = styles[set - 3][piece.type];
     const ink = dark ? "#eef3ff" : stroke;
@@ -195,6 +233,16 @@ export function Icon({
   );
 }
 const icons = {
+  double: "M1 12l5 5L17 6 M10 15l2 2L23 6",
+  stats: "M3 20V12H7V20ZM10 20V4H14V20ZM17 20V9H21V20Z",
+  knight: "M5 21Q6 16 11 13L12 10L6 13L3 10L9 4V2L14 5Q21 7 19 21ZM9 8h.1",
+  colors:
+    "M12 3A9 9 0 1 0 12 21C17 21 9 14 17 14C24 14 21 3 12 3ZM7 11h.2M11 7h.2M16 9h.2",
+  board: "M3 3H21V21H3ZM3 9H21M3 15H21M9 3V21M15 3V21",
+  sound: "M3 9H7L12 5V19L7 15H3ZM16 9Q19 12 16 15M19 5Q25 12 19 19",
+  vibrate: "M8 4h8v16H8ZM4 8V16M20 8V16M1 10v4M23 10v4",
+  bell: "M4 17H20L18 14V10A6 6 0 0 0 6 10V14ZM10 20Q12 23 14 20M12 2V4",
+  sort: "M4 5H20M4 12H14M4 19H9M19 10V20L16 17M19 20L22 17",
   settings:
     "M3 6H8M12 6H21M3 18H13M17 18H21M3 12H15M19 12H21M8 6A2 2 0 1 0 12 6A2 2 0 1 0 8 6M15 12A2 2 0 1 0 19 12A2 2 0 1 0 15 12M13 18A2 2 0 1 0 17 18A2 2 0 1 0 13 18",
   back: "M19 12H5M12 5L5 12L12 19",

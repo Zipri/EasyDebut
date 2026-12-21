@@ -25,7 +25,7 @@ function Flame({ lit = true }: { lit?: boolean }) {
     </Svg>
   );
 }
-function useToday() {
+export function useToday() {
   const [day, setDay] = useState(() => localDate());
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;

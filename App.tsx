@@ -1,9 +1,21 @@
+import {
+  migrate,
+  complete,
+  checks,
+  ordered,
+  nextLine,
+  clearProgress,
+  Attempt,
+  sorts,
+} from "./src/progress";
+import { Statistics } from "./src/Statistics";
+import { clock } from "./src/services";
 import { BoardOptions, ResponseOptions, DailyOptions } from "./src/Controls";
 import { sound, syncReminder } from "./src/services";
 import { chooseLine, matchLine, hint, studied } from "./src/practice";
 import { Week, Celebration } from "./src/Activity";
 import { History } from "./src/History";
-import { localDate, readDays, activity } from "./src/days";
+import { localDate, activity } from "./src/days";
 
 import license from "./src/credits.json";
 import React, { useEffect, useRef, useState } from "react";
@@ -13,6 +25,7 @@ import {
   Pressable,
   StyleSheet,
   StatusBar,
+  Modal,
   AppState,
   ScrollView,
   BackHandler,
@@ -54,7 +67,7 @@ const lime = "#bcf184",
   panel = "#1c2221",
   white = "#f5f7ef",
   muted = "#a3afaa";
-type Counts = Record<string, number>;
+
 const key = "easydebut.v1";
 function Label({
   children,
@@ -156,15 +169,61 @@ function Root() {
   );
 }
 type Settings = { theme: Theme; change: (v: Theme) => void };
+
+const sections = [
+  "Фигуры",
+  "Цвета",
+  "Доска",
+  "Звуки",
+  "Вибрация",
+  "Напоминания",
+  "Сортировка",
+  "Сбросы",
+];
+const resets = [
+  [
+    "Сбросить прогресс обучения",
+    "Исчезнут галочки и отметки прохождения за оба цвета. Случайный режим станет доступен после нового прохождения. Серия и статистика сохранятся.",
+  ],
+  [
+    "Сбросить серию дней",
+    "Обнулятся текущая серия, рекорд и отметки недели. Учебный прогресс и календарь в статистике сохранятся.",
+  ],
+  [
+    "Сбросить настройки",
+    "Оформление, звук, вибрация и сортировка вернутся к исходным значениям. Напоминания отключатся. Прогресс и статистика сохранятся.",
+  ],
+];
 function Look({
   theme,
   change,
   exit,
   side,
   blocked,
-}: { exit: () => void; side: Side; blocked: boolean } & Settings) {
-  const [tab, go] = useState(0),
-    [credits, expand] = useState(false);
+  tab,
+  go,
+  reset,
+}: {
+  exit: () => void;
+  side: Side;
+  blocked: boolean;
+  tab: number;
+  go: (n: number) => void;
+  reset: (kind: "learning" | "series") => void;
+} & Settings) {
+  const [credits, expand] = useState(false),
+    [confirm, ask] = useState<number | null>(null);
+  const detail = [
+    pieces[theme.set],
+    palette.w[theme.w][0] + " · " + palette.b[theme.b][0],
+    boards[theme.board].title,
+    theme.sound ? theme.volume + "%" : "Выкл.",
+    theme.vibration ? "Вкл." : "Выкл.",
+    theme.remind ? clock(theme.minute) : "Выкл.",
+    "Дебюты и варианты",
+    "Прогресс, серия и настройки",
+  ];
+  const back = () => (tab < 0 ? exit() : go(-1));
   const { width, height } = useWindowDimensions();
   const size = Math.min(
     width - 50,
@@ -188,59 +247,183 @@ function Look({
       }}
     >
       <View style={s.row}>
-        <Pressable accessibilityLabel="Назад" style={s.icon} onPress={exit}>
+        <Pressable accessibilityLabel="Назад" style={s.icon} onPress={back}>
           <Icon name="back" />
         </Pressable>
         <Label bold size={21}>
-          Настройки
+          {sections[tab] ?? "Настройки"}
         </Label>
-        <Pressable
-          style={{ marginLeft: "auto" }}
-          hitSlop={8}
-          onPress={() => change(defaults)}
-        >
-          <Label size={14} color={lime}>
-            Сбросить
-          </Label>
-        </Pressable>
-      </View>
-      <View
-        style={{ gap: 3, padding: 3, borderRadius: 14, backgroundColor: panel }}
-      >
-        {[
-          ["Фигуры", "Цвета", "Доска"],
-          ["Звуки", "Вибрация", "Занятия"],
-        ].map((row, r) => (
-          <View key={r} style={[s.row, { gap: 3 }]}>
-            {row.map((t, j) => {
-              const i = r * 3 + j;
-              return (
-                <Pressable
-                  key={t}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: tab === i }}
-                  onPress={() => go(i)}
-                  style={[
-                    s.row,
-                    s.tab,
-                    tab === i && { backgroundColor: "#354038" },
-                  ]}
-                >
-                  <Label bold color={tab === i ? lime : muted} size={13}>
-                    {t}
-                  </Label>
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
       </View>
       <ScrollView
         key={tab}
         style={{ flex: 1 }}
         contentContainerStyle={{ gap: 14, paddingBottom: 16 }}
       >
-        {tab < 3 && (
+        {tab < 0 &&
+          [
+            [0, 1, 2],
+            [3, 4, 5],
+            [6, 7],
+          ].map((row) => (
+            <View
+              key={row[0]}
+              style={{
+                backgroundColor: panel,
+                borderRadius: 17,
+                paddingHorizontal: 15,
+              }}
+            >
+              {row.map((i, j) => (
+                <Pressable
+                  accessibilityRole="button"
+                  key={i}
+                  onPress={() => go(i)}
+                  style={({ pressed }) => [
+                    s.row,
+                    {
+                      paddingVertical: 14,
+                      borderTopWidth: j ? 1 : 0,
+                      borderColor: "#303936",
+                      opacity: pressed ? 0.6 : 1,
+                    },
+                  ]}
+                >
+                  <Icon
+                    name={
+                      (
+                        [
+                          "knight",
+                          "colors",
+                          "board",
+                          "sound",
+                          "vibrate",
+                          "bell",
+                          "sort",
+                          "reset",
+                        ] as const
+                      )[i]
+                    }
+                    color={lime}
+                    size={21}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Label bold size={16}>
+                      {sections[i]}
+                    </Label>
+                  </View>
+                  <View style={{ maxWidth: "43%" }}>
+                    <Label color={muted} size={13}>
+                      {detail[i]}
+                    </Label>
+                  </View>
+                  <Icon name="next" size={16} color={muted} />
+                </Pressable>
+              ))}
+            </View>
+          ))}
+        {tab === 6 &&
+          (["openingsOrder", "variantsOrder"] as const).map((field, i) => (
+            <View key={field} style={[s.card, { marginBottom: 0, gap: 3 }]}>
+              <Label bold size={17}>
+                {i ? "Варианты" : "Дебюты"}
+              </Label>
+              {sorts.map((title, n) => (
+                <Pressable
+                  key={title}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: theme[field] === n }}
+                  onPress={() => update({ [field]: n })}
+                  style={[
+                    s.row,
+                    { paddingVertical: 12, justifyContent: "space-between" },
+                  ]}
+                >
+                  <Label color={theme[field] === n ? lime : white}>
+                    {title}
+                  </Label>
+                  {theme[field] === n && (
+                    <Icon name="check" color={lime} size={19} />
+                  )}
+                </Pressable>
+              ))}
+            </View>
+          ))}
+        {tab === 6 && (
+          <Label color={muted} size={13}>
+            Рекомендуемый порядок начинается с базовых линий. Кнопка «Далее»
+            учитывает порядок вариантов.
+          </Label>
+        )}
+        {tab === 7 &&
+          resets.map(([title, desc], i) => (
+            <View key={i} style={[s.card, { marginBottom: 0 }]}>
+              <Label color={muted} size={14}>
+                {desc}
+              </Label>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => ask(i)}
+                style={[s.outline, { borderColor: "#9e615f" }]}
+              >
+                <Label bold center color="#ffaca3">
+                  {title}
+                </Label>
+              </Pressable>
+            </View>
+          ))}
+        {confirm !== null && (
+          <Modal
+            transparent
+            visible
+            onRequestClose={() => ask(null)}
+            animationType="fade"
+          >
+            <View
+              style={{
+                backgroundColor: "#000a",
+                flex: 1,
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 18,
+              }}
+            >
+              <View
+                style={[
+                  s.card,
+                  { width: "100%", maxWidth: 420, padding: 20, gap: 16 },
+                ]}
+              >
+                <Label bold size={20}>
+                  {resets[confirm][0]}?
+                </Label>
+                <Label>{resets[confirm][1]}</Label>
+                <View style={s.row}>
+                  <Pressable
+                    style={[s.outline, { flex: 1 }]}
+                    onPress={() => ask(null)}
+                  >
+                    <Label center bold>
+                      Отмена
+                    </Label>
+                  </Pressable>
+                  <Pressable
+                    style={[s.primary, { backgroundColor: "#ffa298", flex: 1 }]}
+                    onPress={() => {
+                      if (confirm === 2) change(defaults);
+                      else reset(confirm === 0 ? "learning" : "series");
+                      ask(null);
+                    }}
+                  >
+                    <Label bold center color={bg}>
+                      Сбросить
+                    </Label>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          </Modal>
+        )}
+        {tab >= 0 && tab < 3 && (
           <View
             style={{
               alignSelf: "center",
@@ -254,9 +437,9 @@ function Look({
         {tab === 0 && (
           <>
             <View style={{ flexWrap: "wrap", flexDirection: "row", gap: 7 }}>
-              {pieces.map((name, i) => (
+              {[0, 10, 11, 12, 13, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
                 <Pressable
-                  key={name}
+                  key={pieces[i]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: theme.set === i }}
                   onPress={() => update({ set: i })}
@@ -282,7 +465,7 @@ function Look({
                     <Figure styleId={i} size={34} type="q" color="w" />
                   </View>
                   <Label size={12} color={theme.set === i ? lime : white}>
-                    {name}
+                    {pieces[i]}
                   </Label>
                 </Pressable>
               ))}
@@ -402,15 +585,21 @@ function Look({
         )}
         {tab === 5 && <DailyOptions {...{ theme, change, blocked }} />}
       </ScrollView>
-      <Pressable style={s.primary} onPress={exit}>
-        <Label bold center color={bg}>
-          Готово
-        </Label>
-      </Pressable>
+      {tab >= 0 && (
+        <Pressable style={s.primary} onPress={back}>
+          <Label bold center color={bg}>
+            Готово
+          </Label>
+        </Pressable>
+      )}
     </View>
   );
 }
 function Home({ theme, change }: Settings) {
+  const [tab, go] = useState(-1),
+    [statsOpen, openStats] = useState(false);
+  const [data, save] = useState(() => migrate());
+  const { days, counts } = data;
   const [blocked, setBlocked] = useState(false);
   const [random, setRandom] = useState(false);
   const [variants, setVariants] = useState<Lesson>(),
@@ -418,8 +607,6 @@ function Home({ theme, change }: Settings) {
 
   const [side, setSide] = useState<Side>("w"),
     [line, open] = useState<Lesson>(),
-    [days, setDays] = useState<string[]>([]),
-    [counts, setCounts] = useState<Counts>({}),
     [ready, readySet] = useState(false),
     [error, fail] = useState(false);
   const [mode, setMode] = useState<Mode>("study"),
@@ -430,8 +617,7 @@ function Home({ theme, change }: Settings) {
         if (raw) {
           const saved = JSON.parse(raw);
           setSide(saved.side === "b" ? "b" : "w");
-          setCounts(saved.counts ?? {});
-          setDays(readDays(saved.days));
+          save(migrate(saved));
           change(readTheme(saved.theme));
         }
       })
@@ -440,15 +626,19 @@ function Home({ theme, change }: Settings) {
   }, []);
   useEffect(() => {
     if (ready && !error)
-      Storage.setItem(key, JSON.stringify({ counts, side, theme, days })).catch(
-        () => fail(true),
+      Storage.setItem(key, JSON.stringify({ ...data, side, theme })).catch(() =>
+        fail(true),
       );
-  }, [ready, side, counts, error, theme, days]);
+  }, [ready, side, data, error, theme]);
   useEffect(() => {
     if (!ready || error || Platform.OS !== "android") return;
     let live = true;
     const sync = () =>
-      syncReminder(theme.remind, theme.minute, days.includes(localDate()))
+      syncReminder(
+        theme.remind,
+        theme.minute,
+        data.history.includes(localDate()),
+      )
         .then((ok) => {
           if (live) setBlocked(theme.remind && !ok);
         })
@@ -463,10 +653,18 @@ function Home({ theme, change }: Settings) {
       live = false;
       sub.remove();
     };
-  }, [ready, error, theme.remind, theme.minute, days]);
+  }, [ready, error, theme.remind, theme.minute, data.history]);
   useEffect(() => {
     const back = () => {
+      if (statsOpen) {
+        openStats(false);
+        return true;
+      }
       if (look) {
+        if (tab >= 0) {
+          go(-1);
+          return true;
+        }
         showLook(false);
         return true;
       }
@@ -481,27 +679,34 @@ function Home({ theme, change }: Settings) {
     if (Platform.OS === "web") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", back);
     return () => sub.remove();
-  }, [line, look, variants]);
+  }, [line, look, variants, tab, statsOpen]);
   if (!ready) return null;
+  if (statsOpen)
+    return <Statistics data={data} exit={() => openStats(false)} />;
   if (look)
     return (
       <Look
-        {...{ theme, change, side, blocked }}
+        {...{ theme, change, side, blocked, tab, go }}
+        reset={(kind) => save((p) => clearProgress(p, kind))}
         exit={() => showLook(false)}
       />
     );
-  const list = variants
-    ? groups[variants.id]
-    : catalog.filter((l) => l.sides.includes(side));
+  const list = ordered(
+    variants
+      ? groups[variants.id]
+      : catalog.filter((l) => l.sides.includes(side)),
+    variants ? theme.variantsOrder : theme.openingsOrder,
+  );
   const completed = (l: Lesson) =>
     groups[l.id].filter((x) => counts[x.id + side]).length;
   const progress = list.filter((l) =>
     variants ? counts[l.id + side] : completed(l) === groups[l.id].length,
   ).length;
-  const preferred = studied(list, counts, side);
+  const pool = studied(list, counts, side);
   function shuffle() {
+    if (!pool.length) return;
     setRandom(true);
-    open(chooseLine(list, preferred));
+    open(chooseLine(pool));
     setMode("practice");
     restart((x) => x + 1);
   }
@@ -509,8 +714,21 @@ function Home({ theme, change }: Settings) {
     return (
       <Training
         key={session}
-        {...{ line, side, mode, preferred }}
-        pool={random ? list : undefined}
+        {...{ line, side, mode }}
+        pool={random ? pool : undefined}
+        next={(played) => {
+          const target = random
+            ? (chooseLine(pool.filter((l) => l.id !== played.id)) ?? played)
+            : nextLine(list, played);
+          open(target);
+          setMode("practice");
+          restart((x) => x + 1);
+        }}
+        repeat={(played, m) => {
+          open(played);
+          setMode(m);
+          restart((x) => x + 1);
+        }}
         exit={() => open(undefined)}
         home={() => {
           open(undefined);
@@ -524,16 +742,12 @@ function Home({ theme, change }: Settings) {
           setMode(m);
           restart((x) => x + 1);
         }}
-        finish={(completedLine) => {
-          setCounts((c) => ({
-            ...c,
-            [completedLine.id + side]: (c[completedLine.id + side] || 0) + 1,
-          }));
-          const today = localDate();
-          if (days.includes(today)) return 0;
-          const next = [...days, today].sort();
-          setDays(next);
-          return activity(next, today).current;
+        finish={(attempt) => {
+          const next = complete(data, attempt);
+          save(next);
+          return days.includes(attempt.day)
+            ? 0
+            : activity(next.days, attempt.day).current;
         }}
       />
     );
@@ -582,9 +796,18 @@ function Home({ theme, change }: Settings) {
             </Text>
           </>
         )}
+        {!variants && (
+          <Pressable
+            accessibilityLabel="Статистика"
+            onPress={() => openStats(true)}
+            style={[s.icon, { marginLeft: "auto" }]}
+          >
+            <Icon name="stats" />
+          </Pressable>
+        )}
         <Pressable
           onPress={() => showLook(true)}
-          style={[s.icon, { marginLeft: "auto" }]}
+          style={[s.icon, variants && { marginLeft: "auto" }]}
           accessibilityLabel="Настройки"
         >
           <Icon name="settings" color={lime} />
@@ -629,25 +852,56 @@ function Home({ theme, change }: Settings) {
         <Pressable
           accessibilityRole="button"
           onPress={shuffle}
-          style={[s.card, s.row, { backgroundColor: "#29352c" }]}
+          disabled={!pool.length}
+          accessibilityState={{ disabled: !pool.length }}
+          style={[
+            s.card,
+            s.row,
+            { backgroundColor: "#29352c", opacity: pool.length ? 1 : 0.7 },
+          ]}
         >
           <View style={{ flex: 1, gap: 4 }}>
             <Label bold color={lime} size={16}>
               Случайный вариант
             </Label>
             <Label size={13} color={white}>
-              {preferred.size >= 2
-                ? "Соперник выбирает из пройденных линий"
-                : "Соперник выбирает из всех линий"}{" "}
-              · Подойдёт любое продолжение из этого дебюта
+              {pool.length
+                ? "Один из пройденных вариантов дебюта"
+                : "Сначала пройди один вариант за этот цвет"}
             </Label>
           </View>
           <Icon name="next" size={18} color={lime} />
         </Pressable>
       )}
+      {variants && pool.length > 0 && (
+        <View
+          style={[
+            s.row,
+            {
+              marginBottom: 12,
+              justifyContent: "center",
+              gap: 6,
+              flexWrap: "wrap",
+            },
+          ]}
+        >
+          <View style={[s.row, { gap: 3 }]}>
+            <Icon name="check" color={lime} size={18} />
+            <Label color={muted} size={12}>
+              Изучено
+            </Label>
+          </View>
+          <View style={[s.row, { gap: 3 }]}>
+            <Icon name="double" color={lime} size={18} />
+            <Label color={muted} size={12}>
+              Изучено и без ошибок
+            </Label>
+          </View>
+        </View>
+      )}
       {list.map((l) => {
         const group = !variants;
-        const n = counts[l.id + side];
+        const n = checks(data, l.id + side);
         return (
           <Pressable
             key={l.id}
@@ -685,7 +939,7 @@ function Home({ theme, change }: Settings) {
               <Label size={13} color={muted}>
                 {l.description}
               </Label>
-              <View style={[s.row, { gap: 6 }]}>
+              <View style={[s.row, { gap: 6, flexWrap: "wrap" }]}>
                 {group ? (
                   <Label size={12} color={lime}>
                     Варианты · {completed(l)} из {groups[l.id].length}
@@ -696,12 +950,33 @@ function Home({ theme, change }: Settings) {
                       {l.level === 1 ? "Лёгкий" : "Средний"}
                     </Label>
                     <Label color={muted} size={12}>
-                      · {total(l, side)} ходов
+                      · {total(l, side)}{" "}
+                      {total(l, side) === 1
+                        ? "ход"
+                        : total(l, side) < 5
+                          ? "хода"
+                          : "ходов"}
                     </Label>
-                    {!!n && (
-                      <Label color={lime} size={12}>
-                        ✓ {n}
+                    {!n && counts[l.id + side] > 0 && (
+                      <Label color={muted} size={12}>
+                        Тренировка
                       </Label>
+                    )}
+                    {!!n && (
+                      <View
+                        accessible
+                        accessibilityLabel={
+                          n === 2
+                            ? "Изучено и пройдена тренировка без ошибок"
+                            : "Изучено"
+                        }
+                      >
+                        <Icon
+                          name={n === 2 ? "double" : "check"}
+                          color={lime}
+                          size={22}
+                        />
+                      </View>
                     )}
                   </>
                 )}
@@ -712,7 +987,7 @@ function Home({ theme, change }: Settings) {
         );
       })}
       <Label center size={12} color={muted}>
-        EasyDebut · 0.5.0
+        EasyDebut · 0.6.0
       </Label>
     </ScrollView>
   );
@@ -720,7 +995,8 @@ function Home({ theme, change }: Settings) {
 function Training({
   line: first,
   pool,
-  preferred,
+  next,
+  repeat,
   side,
   mode,
   exit,
@@ -730,13 +1006,14 @@ function Training({
 }: {
   line: Lesson;
   pool?: Lesson[];
-  preferred: Set<string>;
+  next: (l: Lesson) => void;
+  repeat: (l: Lesson, m: Mode) => void;
   side: Side;
   mode: Mode;
   exit: () => void;
   reset: (m: Mode) => void;
   home: () => void;
-  finish: (line: Lesson) => number;
+  finish: (attempt: Attempt) => number;
 }) {
   const { width, height } = useWindowDimensions(),
     ins = useSafeAreaInsets();
@@ -745,6 +1022,7 @@ function Training({
   const [stats, setStats] = useState(initial);
   const undo = useRef<(typeof initial)[]>([]);
   const counted = useRef(false);
+  const [hidden, hide] = useState(false);
   const [revision, bump] = useState(0);
   const dispatch = (
     action: Parameters<typeof transition>[1],
@@ -761,6 +1039,7 @@ function Training({
     if (!snapshot) return;
     detailSet(-1);
     setStats(snapshot);
+    hide(false);
     setCelebrate(0);
     bump((x) => x + 1);
   }
@@ -788,7 +1067,19 @@ function Training({
     if (!done) return;
     if (!counted.current) {
       counted.current = true;
-      setCelebrate(finish(line));
+      setCelebrate(
+        finish({
+          id: line.id,
+          mode,
+          side,
+          day: localDate(),
+          seconds: Math.max(0, Math.round((Date.now() - start.current) / 1000)),
+          moves: count,
+          errors,
+          hints,
+          clean,
+        }),
+      );
     }
     setSecs(Math.round((Date.now() - start.current) / 1000));
     const timer = setTimeout(() => sound(theme, "finish"), 185);
@@ -914,7 +1205,7 @@ function Training({
             <Board
               key={size + "-" + revision}
               match={(from, to) =>
-                pool ? matchLine(pool, line, ply, from, to, preferred) : line
+                pool ? matchLine(pool, line, ply, from, to) : line
               }
               size={size}
               side={side}
@@ -926,77 +1217,89 @@ function Training({
               onResult={dispatch}
             />
           </View>
-          <View
-            style={[
-              s.card,
-              { minHeight: study ? 172 : 118, marginBottom: 0, gap: 7 },
-            ]}
-          >
-            <View style={[s.row, { justifyContent: "space-between" }]}>
-              <Label bold size={16} color={err ? "#ff9387" : lime}>
-                {showReply
-                  ? "За " + (side === "w" ? "чёрных" : "белых")
-                  : headline}
+          {done ? (
+            <Pressable
+              disabled={!hidden}
+              style={[s.primary, { opacity: hidden ? 1 : 0 }]}
+              onPress={() => hide(false)}
+            >
+              <Label bold center color={bg}>
+                Показать результат
               </Label>
-              {note?.reply && mine && (
-                <Pressable
-                  hitSlop={7}
-                  onPress={() => detailSet(showReply ? -1 : ply)}
-                >
-                  <Label size={13} color="#ffca80">
-                    {showReply ? "Мой ход" : "Ход соперника"}
-                  </Label>
-                </Pressable>
+            </Pressable>
+          ) : (
+            <View
+              style={[
+                s.card,
+                { minHeight: study ? 172 : 118, marginBottom: 0, gap: 7 },
+              ]}
+            >
+              <View style={[s.row, { justifyContent: "space-between" }]}>
+                <Label bold size={16} color={err ? "#ff9387" : lime}>
+                  {showReply
+                    ? "За " + (side === "w" ? "чёрных" : "белых")
+                    : headline}
+                </Label>
+                {note?.reply && mine && (
+                  <Pressable
+                    hitSlop={7}
+                    onPress={() => detailSet(showReply ? -1 : ply)}
+                  >
+                    <Label size={13} color="#ffca80">
+                      {showReply ? "Мой ход" : "Ход соперника"}
+                    </Label>
+                  </Pressable>
+                )}
+                {!study && mine && (
+                  <Pressable
+                    hitSlop={9}
+                    disabled={show === 2}
+                    onPress={() => dispatch("hint")}
+                    style={[s.row, { gap: 4, opacity: show === 2 ? 0.5 : 1 }]}
+                  >
+                    <Icon name="hint" size={17} color="#ffca80" />
+                    <Label size={13} color="#ffca80">
+                      {level === 0
+                        ? "Подсказка"
+                        : level === 1
+                          ? "Ещё подсказка"
+                          : level === 2
+                            ? "Показать ход"
+                            : "Ход показан"}
+                    </Label>
+                  </Pressable>
+                )}
+              </View>
+              {!study && mine && level > 0 && (
+                <Label size={15}>
+                  {level === 3
+                    ? "Попробуй ход, отмеченный стрелкой."
+                    : hint(step, level)}
+                </Label>
               )}
-              {!study && mine && (
+              {note && mine && (
+                <Label size={15}>{showReply ? note.reply : note.own}</Label>
+              )}
+              {study && (
                 <Pressable
-                  hitSlop={9}
-                  disabled={show === 2}
-                  onPress={() => dispatch("hint")}
-                  style={[s.row, { gap: 4, opacity: show === 2 ? 0.5 : 1 }]}
+                  accessibilityRole="button"
+                  onPress={previous}
+                  disabled={!mine || !undo.current.length}
+                  style={{
+                    opacity: mine && undo.current.length ? 1 : 0.4,
+                    paddingVertical: 7,
+                  }}
                 >
-                  <Icon name="hint" size={17} color="#ffca80" />
-                  <Label size={13} color="#ffca80">
-                    {level === 0
-                      ? "Подсказка"
-                      : level === 1
-                        ? "Ещё подсказка"
-                        : level === 2
-                          ? "Показать ход"
-                          : "Ход показан"}
+                  <Label size={14} color={lime}>
+                    ← На ход назад
                   </Label>
                 </Pressable>
               )}
             </View>
-            {!study && mine && level > 0 && (
-              <Label size={15}>
-                {level === 3
-                  ? "Попробуй ход, отмеченный стрелкой."
-                  : hint(step, level)}
-              </Label>
-            )}
-            {note && mine && (
-              <Label size={15}>{showReply ? note.reply : note.own}</Label>
-            )}
-            {study && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={previous}
-                disabled={!mine || !undo.current.length}
-                style={{
-                  opacity: mine && undo.current.length ? 1 : 0.4,
-                  paddingVertical: 7,
-                }}
-              >
-                <Label size={14} color={lime}>
-                  ← На ход назад
-                </Label>
-              </Pressable>
-            )}
-          </View>
+          )}
         </View>
       </ScrollView>
-      {done && (
+      {done && !hidden && (
         <View
           style={[
             StyleSheet.absoluteFill,
@@ -1018,9 +1321,18 @@ function Training({
             }}
             contentContainerStyle={{ padding: 20, gap: 16 }}
           >
-            <Label size={24} bold center>
-              Дебют пройден!
-            </Label>
+            <View style={[s.row, { justifyContent: "space-between" }]}>
+              <View style={{ flex: 1 }}>
+                <Label size={20} bold>
+                  {study ? "Вариант изучен!" : "Дебют пройден!"}
+                </Label>
+              </View>
+              <Pressable hitSlop={9} onPress={() => hide(true)}>
+                <Label color={lime} size={14}>
+                  Скрыть
+                </Label>
+              </Pressable>
+            </View>
             <Label center color={muted}>
               {line.title} · {secs} сек.
             </Label>
@@ -1058,39 +1370,47 @@ function Training({
                 <Label>{line.plan[side]}</Label>
               </>
             )}
-            <Pressable onPress={() => reset("practice")} style={s.primary}>
-              <Label bold center color={bg}>
-                {pool
-                  ? "Ещё случайный вариант"
-                  : study
-                    ? "Попробовать без стрелок"
-                    : "Повторить"}
-              </Label>
-            </Pressable>
-            {study && (
-              <Pressable onPress={previous}>
-                <Label center color={lime}>
-                  Вернуться к последнему ходу
-                </Label>
-              </Pressable>
-            )}
-            {study && (
-              <Pressable onPress={() => reset("study")}>
-                <Label center color={lime}>
-                  Повторить изучение
-                </Label>
-              </Pressable>
-            )}
-            {
-              <Pressable onPress={exit}>
-                <Label center color={lime}>
-                  Другой вариант
-                </Label>
-              </Pressable>
-            }
-            <Pressable onPress={home}>
-              <Label center>К списку дебютов</Label>
-            </Pressable>
+            <View style={{ gap: 10 }}>
+              <View style={s.row}>
+                <Pressable
+                  onPress={() => repeat(line, mode)}
+                  style={[s.primary, { flex: 1 }]}
+                >
+                  <Label bold center color={bg} size={14}>
+                    Повторить
+                  </Label>
+                </Pressable>
+                <Pressable
+                  onPress={() =>
+                    study ? repeat(line, "practice") : next(line)
+                  }
+                  style={[s.primary, { flex: 1 }]}
+                >
+                  <Label bold center color={bg} size={14}>
+                    {study ? "Тренировать" : "Далее"}
+                  </Label>
+                </Pressable>
+              </View>
+              {study && (
+                <Pressable onPress={previous} style={s.outline}>
+                  <Label bold center color={lime} size={14}>
+                    Вернуться к последнему ходу
+                  </Label>
+                </Pressable>
+              )}
+              <View style={s.row}>
+                <Pressable onPress={exit} style={[s.outline, { flex: 1 }]}>
+                  <Label center color={lime} bold size={14}>
+                    Варианты
+                  </Label>
+                </Pressable>
+                <Pressable onPress={home} style={[s.outline, { flex: 1 }]}>
+                  <Label center color={lime} bold size={14}>
+                    Дебюты
+                  </Label>
+                </Pressable>
+              </View>
+            </View>
           </ScrollView>
         </View>
       )}
@@ -1141,5 +1461,19 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  primary: { padding: 15, backgroundColor: lime, borderRadius: 14 },
+  outline: {
+    borderWidth: 1,
+    borderColor: "#739961",
+    paddingVertical: 13,
+    paddingHorizontal: 5,
+    borderRadius: 14,
+    justifyContent: "center",
+  },
+  primary: {
+    paddingVertical: 15,
+    paddingHorizontal: 5,
+    justifyContent: "center",
+    backgroundColor: lime,
+    borderRadius: 14,
+  },
 });

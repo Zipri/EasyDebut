@@ -17,14 +17,8 @@ export function hint(move: Move, level: number) {
   return hints.get(id(move))?.[level - 1];
 }
 
-export function chooseLine(
-  pool: Lesson[],
-  preferred: Set<string>,
-  random = Math.random,
-) {
-  const studied = pool.filter((l) => preferred.has(l.id));
-  const choices = studied.length >= 2 ? studied : pool;
-  return choices[Math.floor(random() * choices.length)];
+export function chooseLine(pool: Lesson[], random = Math.random) {
+  return pool[Math.floor(random() * pool.length)];
 }
 export function matchLine(
   pool: Lesson[],
@@ -32,7 +26,6 @@ export function matchLine(
   ply: number,
   from: Pos,
   to: Pos,
-  preferred: Set<string>,
 ) {
   const matches = (l: Lesson) =>
     l.moves[ply]?.from === from && l.moves[ply]?.to === to;
@@ -45,12 +38,12 @@ export function matchLine(
         .slice(0, ply)
         .every((m, i) => l.moves[i].from === m.from && l.moves[i].to === m.to),
   );
-  return options.length ? chooseLine(options, preferred) : undefined;
+  return options.length ? chooseLine(options) : undefined;
 }
 export function studied(
   pool: Lesson[],
   counts: Record<string, number>,
   side: Side,
 ) {
-  return new Set(pool.filter((l) => counts[l.id + side] > 0).map((l) => l.id));
+  return pool.filter((l) => counts[l.id + side] > 0);
 }

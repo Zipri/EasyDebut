@@ -37,31 +37,33 @@ test("Mistakes give red, idea, detail, arrow; manual help never regresses", () =
   assert.equal(transition(s, "miss").level, 3);
   assert.equal(transition(s, "correct").clean, 0);
 });
-test("Random opponent favors completed lines for this side with a fallback for new openings", () => {
+test("The random pool only contains completed lines for this color, including zero and one", () => {
   const group = groups.italian;
-  const ids = studied(
-    group,
-    { italianw: 1, "italian-evansw": 3, "italian-knightsb": 2 },
-    "w",
-  );
-  assert.equal(chooseLine(group, ids, () => 0.51).id, "italian-evans");
-  assert.equal(chooseLine(group, new Set(), () => 0.51).id, "italian-knights");
+  assert.deepEqual(studied(group, {}, "b"), []);
+  const single = studied(group, { italianw: 1, "italian-knightsb": 2 }, "w");
+  assert.equal(chooseLine(single, () => 0.999).id, "italian");
   assert.equal(
-    chooseLine(group, new Set(["italian"]), () => 0.99).id,
+    chooseLine(
+      studied(
+        group,
+        { italianw: 1, "italian-evansw": 3, "italian-knightsb": 2 },
+        "w",
+      ),
+      () => 0.51,
+    ).id,
     "italian-evans",
   );
+  const f = studied(groups.four, { fourw: 1, "four-glekb": 1 }, "w");
+  assert.equal(matchLine(f, f[0], 6, "g2", "g3"), undefined);
 });
 test("Alternate continuations must respect the entire path, including the opponent", () => {
   const pool = groups.four;
   const l = pool[0];
-  assert.equal(matchLine(pool, l, 6, "g2", "g3", new Set())?.id, "four-glek");
-  assert.equal(matchLine(pool, l, 6, "a2", "a4", new Set()), undefined);
-  assert.equal(
-    matchLine(pool, l, 8, "c3", "d5", new Set())?.id,
-    "four-belgrade",
-  );
-  assert.equal(matchLine(pool, l, 8, "c3", "e4", new Set()), undefined);
-  assert.equal(matchLine(pool, l, 11, "d7", "c6", new Set())?.id, "four-queen");
+  assert.equal(matchLine(pool, l, 6, "g2", "g3")?.id, "four-glek");
+  assert.equal(matchLine(pool, l, 6, "a2", "a4"), undefined);
+  assert.equal(matchLine(pool, l, 8, "c3", "d5")?.id, "four-belgrade");
+  assert.equal(matchLine(pool, l, 8, "c3", "e4"), undefined);
+  assert.equal(matchLine(pool, l, 11, "d7", "c6")?.id, "four-queen");
 });
 test("Every branch in the catalogue can be reached from any matching prefix", () => {
   for (const pool of Object.values(groups))
@@ -73,7 +75,7 @@ test("Every branch in the catalogue can be reached from any matching prefix", ()
         );
         if (first < 0) continue;
         const { from, to, before } = target.moves[first];
-        const result = matchLine(pool, start, first, from, to, new Set());
+        const result = matchLine(pool, start, first, from, to);
         assert.equal(result?.moves[first].before, before);
         assert.equal(result?.moves[first].to, to);
       }

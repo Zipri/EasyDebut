@@ -18,6 +18,10 @@ export const pieces = [
   "Глазастики",
   "Чудики",
   "Черепа",
+  "Турнир",
+  "Блиц",
+  "Фарфор",
+  "Клуб",
 ];
 export const palette = {
   w: [
@@ -68,6 +72,8 @@ export const defaults = {
   speed: 100,
   remind: false,
   minute: 1140,
+  openingsOrder: 0,
+  variantsOrder: 0,
 };
 export type Theme = typeof defaults;
 export function readTheme(
@@ -85,6 +91,8 @@ export function readTheme(
   const old = (base: number) =>
     Math.min(100, Math.round(base * [0.55, 1, 1.5][previous]));
   return {
+    openingsOrder: index(value?.openingsOrder, 3),
+    variantsOrder: index(value?.variantsOrder, 3),
     pick: number(value?.pick, old(40)),
     cell: number(value?.cell, old(20)),
     correct: number(value?.correct, old(60)),
