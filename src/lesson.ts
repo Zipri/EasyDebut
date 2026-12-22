@@ -14,21 +14,36 @@ export function indexOf(s: Pos, side: Side) {
   const i = s.charCodeAt(0) - 97 + 8 * (8 - Number(s[1]));
   return side === "w" ? i : 63 - i;
 }
+// Reuse only the chess position. Each lesson keeps its own explanations.
+const prefixCache = new Map<
+  string,
+  Pick<import("chess.js").Move, "from" | "to" | "before" | "after" | "color">
+>();
 export function compile(line: (typeof data)[number]) {
-  const chess = new Chess();
+  let chess: Chess | undefined,
+    fen: string | undefined,
+    prefix = "";
   const moves = line.moves.map((item) => {
     const { san, why } = item;
     const clues = (item as { clues?: string[] }).clues;
-    const { from, to, before, after, color } = chess.move(san, {
-      strict: true,
-    });
-    return { from, to, before, after, color, why, clues };
+    prefix += " " + san;
+    let step = prefixCache.get(prefix);
+    if (!step) {
+      chess ??= new Chess(fen);
+      const { from, to, before, after, color } = chess.move(san, {
+        strict: true,
+      });
+      step = { from, to, before, after, color };
+      prefixCache.set(prefix, step);
+    } else chess = undefined;
+    fen = step.after;
+    return { ...step, why, clues };
   });
   return {
     ...line,
     moves,
     plan: line.plan as Partial<Record<Side, string>>,
-    final: chess.fen(),
+    final: fen ?? new Chess().fen(),
   };
 }
 export const catalog = data.map(compile);
@@ -95,6 +110,7 @@ for (const g of expansion.library)
 export const traps = addGroup(expansion.library.find((g) => g.id === "traps")!);
 export const collections = [...catalog, traps];
 export const lessons = Object.values(groups).flat();
+prefixCache.clear();
 export function notes(mode: Mode, line: Lesson, ply: number, side: Side) {
   if (mode !== "study") return null;
   const step = line.moves[ply];

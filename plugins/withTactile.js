@@ -1,5 +1,6 @@
 const {
   withMainApplication,
+  withGradleProperties,
   withAndroidManifest,
   AndroidConfig,
 } = require("expo/config-plugins");
@@ -7,31 +8,42 @@ const path = require("node:path"),
   fs = require("node:fs");
 module.exports = (config) =>
   withMainApplication(
-    withAndroidManifest(config, (mod) => {
-      const app = AndroidConfig.Manifest.getMainApplicationOrThrow(
-        mod.modResults,
-      );
-      const name = ".DailyReminder";
-      app.receiver = [
-        ...(app.receiver || []).filter((r) => r.$["android:name"] !== name),
-        {
-          $: { "android:name": name, "android:exported": "false" },
-          "intent-filter": [
-            {
-              action: [
-                "BOOT_COMPLETED",
-                "MY_PACKAGE_REPLACED",
-                "TIME_SET",
-                "TIMEZONE_CHANGED",
-              ].map((a) => ({
-                $: { "android:name": "android.intent.action." + a },
-              })),
-            },
-          ],
-        },
-      ];
-      return mod;
-    }),
+    withAndroidManifest(
+      withGradleProperties(config, (mod) => {
+        // Allow two independent snapshots, including a large imported history.
+        const key = "AsyncStorage_db_size_in_MB";
+        mod.modResults = mod.modResults.filter(
+          (r) => r.type !== "property" || r.key !== key,
+        );
+        mod.modResults.push({ type: "property", key, value: "48" });
+        return mod;
+      }),
+      (mod) => {
+        const app = AndroidConfig.Manifest.getMainApplicationOrThrow(
+          mod.modResults,
+        );
+        const name = ".DailyReminder";
+        app.receiver = [
+          ...(app.receiver || []).filter((r) => r.$["android:name"] !== name),
+          {
+            $: { "android:name": name, "android:exported": "false" },
+            "intent-filter": [
+              {
+                action: [
+                  "BOOT_COMPLETED",
+                  "MY_PACKAGE_REPLACED",
+                  "TIME_SET",
+                  "TIMEZONE_CHANGED",
+                ].map((a) => ({
+                  $: { "android:name": "android.intent.action." + a },
+                })),
+              },
+            ],
+          },
+        ];
+        return mod;
+      },
+    ),
     (mod) => {
       const app = mod.modResults;
       const anchor = "PackageList(this).packages.apply {";
@@ -42,7 +54,7 @@ module.exports = (config) =>
           anchor,
           anchor + "\n              add(TactilePackage())",
         );
-      for (const file of ["Tactile.kt", "TrainingServices.kt"])
+      for (const file of ["Tactile.kt", "TrainingServices.kt", "Backup.kt"])
         fs.copyFileSync(
           path.join(__dirname, file),
           path.join(path.dirname(app.path), file),

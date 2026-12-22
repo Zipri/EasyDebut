@@ -175,6 +175,50 @@ const checks = Array.from({ length: 64 }, (_, i) =>
     ? "M" + (i % 8) * 50 + " " + Math.floor(i / 8) * 50 + "h50v50h-50Z"
     : "",
 ).join("");
+// All miniature contours use absolute SVG coordinates on a 50-unit grid.
+// Combine them by side to avoid mounting a group per piece on every card.
+function translate(path: string, x: number, y: number) {
+  return path.replace(
+    /([MLHVQCA])([0-9 ]+)/g,
+    (_, op: string, values: string) => {
+      const v = values.trim().split(/ +/).map(Number);
+      for (let i = op === "A" ? 5 : 0; i < v.length; i++) {
+        v[i] +=
+          op === "V" || (op === "A" && i === 6) || (op !== "A" && i % 2 === 1)
+            ? y
+            : x;
+      }
+      return op + v.join(" ");
+    },
+  );
+}
+const miniatures = new Map<string, Record<Side, string>>();
+function miniature(fen: string, side: Side, set: number) {
+  const kind = set < 3 ? set : 0;
+  const key = fen.split(" ")[0] + side + kind;
+  const cached = miniatures.get(key);
+  if (cached) return cached;
+  const paths = { w: "", b: "" };
+  let n = 0;
+  for (const c of fen.split(" ")[0]) {
+    if (c === "/") continue;
+    if (Number(c)) {
+      n += Number(c);
+      continue;
+    }
+    const square = side === "w" ? n : 63 - n;
+    const piece = c.toLowerCase() as Piece["type"];
+    paths[c === piece ? "b" : "w"] += translate(
+      sets[kind][piece] + "M13 40H37V44H13Z",
+      (square % 8) * 50,
+      Math.floor(square / 8) * 50,
+    );
+    n++;
+  }
+  if (miniatures.size >= 160) miniatures.clear();
+  miniatures.set(key, paths);
+  return paths;
+}
 export const Tile = React.memo(
   ({ size, side, fen }: { size: number; side: Side; fen?: string }) => {
     const theme = useContext(Appearance);
@@ -184,6 +228,19 @@ export const Tile = React.memo(
         <Path fill={boards[board].light} d="M0 0H400V400H0Z" />
         <Path d={checks} fill={boards[board].dark} />
         {fen &&
+          size <= 72 &&
+          (["w", "b"] as const).map((color) => (
+            <Path
+              key={color}
+              d={miniature(fen, side, set)[color]}
+              fill={pigment(theme, color)}
+              stroke={color === "w" ? "#14191b" : "#eef3ff"}
+              strokeWidth={2}
+              strokeLinejoin="round"
+            />
+          ))}
+        {fen &&
+          size > 72 &&
           new Chess(fen)
             .board()
             .flat()
@@ -192,17 +249,7 @@ export const Tile = React.memo(
               const i = indexOf(p.square, side);
               return (
                 <G key={i} x={(i % 8) * 50} y={Math.floor(i / 8) * 50}>
-                  {/* At 9px per square, use one silhouette instead of dozens of tiny details. */}
-                  {size <= 72 && set >= 3 ? (
-                    <Path
-                      d={shapes[p.type]}
-                      fill={pigment(theme, p.color)}
-                      stroke={p.color === "w" ? "#14191b" : "#eef3ff"}
-                      strokeWidth={2}
-                    />
-                  ) : (
-                    paths(p, set, theme)
-                  )}
+                  {paths(p, set, theme)}
                 </G>
               );
             })}
@@ -233,6 +280,7 @@ export function Icon({
   );
 }
 const icons = {
+  backup: "M4 13V20H20V13M12 3V15M7 10L12 15L17 10",
   shuffle:
     "M3 6H6C10 6 14 18 18 18H21M3 18H6Q8 18 10 15M14 9Q16 6 18 6H21M18 3L21 6L18 9M18 15L21 18L18 21",
   double: "M1 12l5 5L17 6 M10 15l2 2L23 6",

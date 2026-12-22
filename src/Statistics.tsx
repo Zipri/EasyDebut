@@ -128,7 +128,7 @@ export function Statistics({
 }) {
   const [side, set] = useState<Side | "all">("all");
   const today = useToday(),
-    r = report(data, side, today);
+    r = React.useMemo(() => report(data, side, today), [data, side, today]);
   const total = lessons.reduce(
     (n, l) =>
       n + (side === "all" ? l.sides.length : Number(l.sides.includes(side))),

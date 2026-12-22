@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Animated,
+  AppState,
   StyleSheet,
   Platform,
   GestureResponderEvent,
@@ -61,7 +62,7 @@ export function Board({
   };
   const [moving, move] = useState<Motion>();
   // Only the live drag is driven by JS. Every landing starts with fresh native values.
-  const finger = useRef(new Animated.ValueXY()).current;
+  const [finger] = useState(() => new Animated.ValueXY());
   const offset = useRef({ x: 0, y: 0 });
   const busy = useRef(false),
     active = useRef(true);
@@ -88,8 +89,10 @@ export function Board({
     if (!moving?.animation) return;
     const animation = moving.animation;
     let live = true;
-    animation.start(({ finished }) => {
-      if (live && active.current && finished) moving.finish?.();
+    animation.start(() => {
+      // A platform interruption must not leave the board locked. Cleanup
+      // below suppresses callbacks after undo, resize, or leaving a lesson.
+      if (live && active.current) moving.finish?.();
     });
     return () => {
       live = false;
@@ -181,7 +184,14 @@ export function Board({
   function begin(e: GestureResponderEvent) {
     const { locationX: x, locationY: y } = e.nativeEvent,
       pos = square(x, y);
-    if (!pos || busy.current || !enabled || step?.color !== side) return;
+    if (
+      gesture.current ||
+      !pos ||
+      busy.current ||
+      !enabled ||
+      step?.color !== side
+    )
+      return;
     gesture.current = {
       pos,
       x,
@@ -234,10 +244,20 @@ export function Board({
       select(selected === pos ? undefined : pos);
       return;
     }
-    if (selected && classify(board, step, selected, pos) !== "illegal")
-      play(selected, pos);
+    if (selected && legal.some((m) => m.to === pos)) play(selected, pos);
     else select(undefined);
   }
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active" && gesture.current) {
+        gesture.current = null;
+        finger.stopAnimation();
+        select(undefined);
+        move(undefined);
+      }
+    });
+    return () => sub.remove();
+  }, [finger]);
   function box(s: Pos) {
     const { x, y } = point(s);
     return {
@@ -251,9 +271,11 @@ export function Board({
   const tint = (s: Pos, c: string) => (
     <View style={[box(s), { backgroundColor: c }]} />
   );
-  const legal = selected
-    ? board.moves({ square: selected, verbose: true })
-    : [];
+  const pieces = React.useMemo(() => board.board().flat(), [board]);
+  const legal = React.useMemo(
+    () => (selected ? board.moves({ square: selected, verbose: true }) : []),
+    [board, selected],
+  );
   function arrow(move: Lesson["moves"][number]) {
     const a = point(move.from),
       b = point(move.to),
@@ -335,39 +357,36 @@ export function Board({
             />
           </View>
         ))}
-        {board
-          .board()
-          .flat()
-          .map((p) => {
-            if (!p) return null;
-            const drag = p.square === moving?.from,
-              rook = p.square === moving?.rook;
-            const transform = drag
-              ? moving!.shift.getTranslateTransform()
-              : rook
-                ? [{ translateX: moving!.rookShift! }]
-                : [];
+        {pieces.map((p) => {
+          if (!p) return null;
+          const drag = p.square === moving?.from,
+            rook = p.square === moving?.rook;
+          if (!drag && !rook)
             return (
-              <Animated.View
-                key={
-                  p.square +
-                  (drag
-                    ? moving?.animation
-                      ? "-slide"
-                      : "-drag"
-                    : rook
-                      ? "-rook"
-                      : "")
-                }
-                style={[
-                  box(p.square),
-                  { zIndex: drag ? 3 : rook ? 2 : 1, transform },
-                ]}
-              >
-                <Figure {...p} size={unit} />
-              </Animated.View>
+              <StaticPiece
+                key={p.square}
+                square={p.square}
+                side={side}
+                size={unit}
+                color={p.color}
+                type={p.type}
+              />
             );
-          })}
+          const transform = drag
+            ? moving!.shift.getTranslateTransform()
+            : [{ translateX: moving!.rookShift! }];
+          return (
+            <Animated.View
+              key={
+                p.square +
+                (rook ? "-rook" : moving?.animation ? "-slide" : "-drag")
+              }
+              style={[box(p.square), { zIndex: drag ? 3 : 2, transform }]}
+            >
+              <Figure {...p} size={unit} />
+            </Animated.View>
+          );
+        })}
         {show === 2 &&
           step &&
           !moving &&
@@ -389,3 +408,25 @@ export function Board({
     </View>
   );
 }
+
+const StaticPiece = React.memo(function StaticPiece({
+  square,
+  side,
+  size,
+  color,
+  type,
+}: import("chess.js").Piece & { square: Pos; side: Side; size: number }) {
+  const index = indexOf(square, side);
+  return (
+    <View
+      style={{
+        position: "absolute",
+        left: (index % 8) * size,
+        top: Math.floor(index / 8) * size,
+        zIndex: 1,
+      }}
+    >
+      <Figure type={type} color={color} size={size} />
+    </View>
+  );
+});

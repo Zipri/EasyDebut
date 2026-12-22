@@ -107,66 +107,85 @@ export function nextLine(list: Lesson[], l: Lesson) {
 }
 export function report(p: Progress, side: Side | "all", today: string) {
   const fits = (s: string) => side === "all" || s === side;
-  const log = p.log.filter((a) => fits(a.side));
-  const old = Object.entries(p.legacy)
-    .filter(([k]) => fits(k.slice(-1)))
-    .reduce((n, [, v]) => n + v, 0);
-  const training = log.filter((a) => a.mode === "practice");
-  const sum = (
-    arr: Attempt[],
-    field: "moves" | "errors" | "seconds" | "hints" | "clean",
-  ) => arr.reduce((v, a) => v + a[field], 0);
-  const moves = sum(training, "moves"),
-    errors = sum(training, "errors");
-  const hard = collections
+  const buckets = collections
     .filter((l) => side === "all" || l.sides.includes(side))
-    .map((l) => {
-      const ids = new Set(groups[l.id].map((x) => x.id)),
-        runs = training.filter((a) => ids.has(a.id));
-      const missed = sum(runs, "errors"),
-        total = missed + sum(runs, "moves");
-      return {
-        title: l.title,
-        missed,
-        total,
-        rate: total ? missed / total : 0,
-      };
-    })
-    .filter((l) => l.missed)
+    .map((l) => ({ id: l.id, title: l.title, missed: 0, total: 0 }));
+  const opening = new Map(
+    buckets.flatMap((b) => groups[b.id].map((l) => [l.id, b] as const)),
+  );
+  const weeks = Array<number>(8).fill(0),
+    days = new Set<string>(),
+    sides = [0, 0];
+  const bucketsByDay = new Map<string, number>(),
+    now = Date.parse(today);
+  let old = 0,
+    sessions = 0,
+    training = 0,
+    seconds = 0,
+    trainingTime = 0,
+    moves = 0,
+    errors = 0,
+    hints = 0,
+    clean = 0;
+  for (const [k, n] of Object.entries(p.legacy)) {
+    const c = k.slice(-1);
+    sides[c === "w" ? 0 : 1] += n;
+    if (fits(c)) old += n;
+  }
+  for (const a of p.log) {
+    if (!fits(a.side)) continue;
+    sessions++;
+    seconds += a.seconds;
+    sides[a.side === "w" ? 0 : 1]++;
+    days.add(a.day);
+    let week = bucketsByDay.get(a.day);
+    if (week === undefined) {
+      week = 7 - Math.floor((now - Date.parse(a.day)) / 604800000);
+      bucketsByDay.set(a.day, week);
+    }
+    if (week >= 0 && week < 8) weeks[week]++;
+    if (a.mode !== "practice") continue;
+    training++;
+    trainingTime += a.seconds;
+    moves += a.moves;
+    errors += a.errors;
+    hints += a.hints;
+    clean += a.clean;
+    const b = opening.get(a.id);
+    if (b) {
+      b.missed += a.errors;
+      b.total += a.moves + a.errors;
+    }
+  }
+  const hard = buckets
+    .filter((b) => b.missed)
+    .map(({ title, missed, total }) => ({
+      title,
+      missed,
+      total,
+      rate: missed / total,
+    }))
     .sort((a, b) => b.rate - a.rate || b.missed - a.missed);
-  const weeks = Array.from({ length: 8 }, (_, i) => {
-    const offset = (7 - i) * 7;
-    return log.filter((a) => {
-      const n = (Date.parse(today) - Date.parse(a.day)) / 86400000;
-      return n >= offset && n < offset + 7;
-    }).length;
-  });
   return {
     old,
-    sessions: log.length + old,
-    seconds: sum(log, "seconds"),
-    trainingTime: sum(training, "seconds"),
+    sessions: sessions + old,
+    seconds,
+    trainingTime,
     moves,
     errors,
     accuracy: moves ? Math.round((moves * 100) / (moves + errors)) : null,
-    training: training.length,
-    study: log.length - training.length,
-    hints: sum(training, "hints"),
-    clean: sum(training, "clean"),
+    training,
+    study: sessions - training,
+    hints,
+    clean,
     hard,
     weeks,
-    days: side === "all" ? p.history : [...new Set(log.map((a) => a.day))],
+    days: side === "all" ? p.history : [...days],
+    sides,
     studied: Object.keys(p.study).filter((k) => fits(k.slice(-1)) && p.study[k])
       .length,
     perfect: Object.keys(p.study).filter(
       (k) => fits(k.slice(-1)) && checks(p, k) === 2,
     ).length,
-    sides: ["w", "b"].map(
-      (s) =>
-        log.filter((a) => a.side === s).length +
-        Object.entries(p.legacy)
-          .filter(([k]) => k.endsWith(s))
-          .reduce((n, [, v]) => n + v, 0),
-    ),
   };
 }

@@ -1,0 +1,178 @@
+"""Run after npm run preview. Requires Playwright and Chromium."""
+import json
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+from playwright.sync_api import sync_playwright, expect
+
+URL = Path("dist/web/index.html").resolve().as_uri()
+LINES = json.loads(subprocess.check_output([
+    "node", "--import", "tsx", "-e",
+    """const {lessons}=require('./src/lesson');
+    console.log(JSON.stringify(Object.fromEntries(lessons.map(l=>[l.id,l.moves.map(m=>m.from+m.to)]))))"""
+]))
+
+
+def session(browser, width=360, height=760, seed=None):
+    p = browser.new_page(viewport=dict(width=width, height=height),
+                         has_touch=True, timezone_id="Europe/Moscow")
+    p.set_default_timeout(5000)
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    if seed:
+        p.add_init_script("""if(!localStorage.length)
+            localStorage.setItem("easydebut.v1",JSON.stringify(%s));""" % json.dumps(seed))
+    p.goto(URL)
+    expect(p.get_by_text("Дебюты", exact=True)).to_be_visible()
+    return p
+
+
+def tap(text):
+    p.get_by_text(text, exact=True).first.tap()
+
+
+def button(label):
+    p.get_by_label(label, exact=True).first.tap()
+
+
+def board():
+    return p.locator('svg[viewBox="0 0 400 400"]').first
+
+
+def move(uci, side, drag=False, rapid=False):
+    a = board().bounding_box()
+
+    def xy(s):
+        x, y = ord(s[0])-96.5, 8.5-int(s[1])
+        if side == "b":
+            x, y = 8-x, 8-y
+        return a["x"]+x*a["width"]/8, a["y"]+y*a["height"]/8
+
+    if drag:
+        p.mouse.move(*xy(uci[:2]))
+        p.mouse.down()
+        p.mouse.move(*xy(uci[2:]), steps=10)
+        p.mouse.up()
+    else:
+        p.touchscreen.tap(*xy(uci[:2]))
+        p.touchscreen.tap(*xy(uci[2:]))
+    if rapid:
+        p.touchscreen.tap(*xy(uci[2:]))
+    p.wait_for_timeout(500)
+
+
+def play_black():
+    p.wait_for_timeout(420)
+    for m in LINES["italian"][1::2]:
+        move(m, "b")
+
+
+def choose_file(path):
+    with p.expect_file_chooser() as picker:
+        tap("Загрузить из JSON")
+    picker.value.set_files(path)
+
+
+errors = []
+with sync_playwright() as pw, TemporaryDirectory() as tmp:
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),
+                                 args=["--no-sandbox", "--disable-gpu"])
+    mastered = {k+"w": True for k in ("italian", "italian-knights", "italian-evans")}
+    p = session(browser, seed=dict(study=mastered, perfect=mastered,
+                                    counts={k: 2 for k in mastered}, theme=dict(speed=200)))
+    assert not p.evaluate('localStorage.getItem("easydebut.v1")')
+    tap("Чёрные")
+    tap("Итальянская партия")
+    tap("Тихая игра")
+    play_black()
+    tap("Тренировать")
+    play_black()
+    tap("Скрыть")
+    tap("Показать результат")
+    tap("Далее")
+    expect(p.get_by_text("Защита двух коней", exact=True)).to_be_visible()
+    expect(p.get_by_text("На ход назад")).to_be_visible()
+    button("К вариантам")
+    button("Настройки")
+    tap("Случайный режим")
+    expect(p.get_by_text("Сложность варианта", exact=True)).to_have_count(1)
+    expect(p.get_by_text("Все варианты", exact=True)).to_have_count(1)
+    button("Назад")
+    tap("Резервная копия")
+    file = Path(tmp)/"progress.json"
+    with p.expect_download() as download:
+        tap("Сохранить в JSON")
+    download.value.save_as(file)
+    copy = json.loads(file.read_text())
+    assert copy["progress"]["counts"]["italianb"] == 2
+    assert len(copy["progress"]["log"]) == 2
+    bad = Path(tmp)/"bad.json"
+    bad.write_text('{"format": "EasyDebut", "version": 999}')
+    choose_file(bad)
+    expect(p.get_by_text("Не удалось открыть копию", exact=False)).to_be_visible()
+    choose_file(file)
+    tap("Отмена")
+    choose_file(file)
+    tap("Заменить прогресс")
+    expect(p.get_by_text("Прогресс восстановлен.")).to_be_visible()
+    p.reload()
+    tap("Итальянская партия")
+    tap("Тихая игра")
+    expect(p.get_by_text("Подсказка", exact=True)).to_be_visible()
+    p.close()
+    print("OK · migration, both colours, completion, backup and restore", flush=True)
+
+    p = session(browser, seed=dict(theme=dict(speed=200)))
+    tap("Итальянская партия")
+    tap("Тихая игра")
+    move("e2e4", "w", drag=True)
+    expect(p.get_by_text("Белые · Ход 2", exact=False)).to_be_visible()
+    move("g1f3", "w", rapid=True)
+    expect(p.get_by_text("Белые · Ход 3", exact=False)).to_be_visible()
+    p.get_by_text("На ход назад").tap()
+    expect(p.get_by_text("Белые · Ход 2", exact=False)).to_be_visible()
+    for w, h in [(320,568), (412,915), (740,360), (800,1280), (1280,800)]:
+        p.set_viewport_size(dict(width=w, height=h))
+        p.wait_for_timeout(300)
+        rect = board().bounding_box()
+        assert 0 <= rect["x"] and rect["width"]+rect["x"] <= w+1, rect
+        assert rect["width"] >= 220 and rect["height"] == rect["width"], rect
+        expect(p.get_by_text("Белые · Ход 2", exact=False)).to_be_visible()
+    p.close()
+    print("OK · drag, taps, undo, rotation and tablet sizes", flush=True)
+    # Move the local calendar over midnight while mounted. AppState on the
+    # preview listens for visibility changes, just like foregrounding on Android.
+    p = browser.new_page(viewport=dict(width=320, height=568), has_touch=True,
+                         timezone_id="Europe/Moscow")
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.clock.install(time="2026-12-22T23:59:50+03:00")
+    p.add_init_script('localStorage.setItem("easydebut.v1",JSON.stringify({days:["2026-12-22"]}))')
+    p.goto(URL)
+    expect(p.get_by_text("Сегодня уже занимался")).to_be_visible()
+    p.clock.fast_forward(12000)
+    expect(p.get_by_text("Заверши один вариант сегодня")).to_be_visible()
+    p.evaluate("""() => {
+        Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    p.clock.set_system_time("2026-12-24T11:00:00+03:00")
+    p.evaluate("""() => {
+        Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    expect(p.get_by_text("Начни серию")).to_be_visible()
+    button("Настройки")
+    tap("Резервная копия")
+    # Simulate enlarged text without changing chess coordinates.
+    p.evaluate("""() => document.querySelectorAll('div[dir=auto]').forEach(el => {
+        const s=getComputedStyle(el);
+        el.style.fontSize=parseFloat(s.fontSize)*1.3+'px';
+        el.style.lineHeight='1.3';
+    })""")
+    for title in ["Резервная копия","Сохранить в JSON","Загрузить из JSON"]:
+        rect = p.get_by_text(title,exact=True).first.bounding_box()
+        assert 0 <= rect["x"] and rect["x"]+rect["width"] <= 321, rect
+    p.close()
+    print("OK · midnight, foreground refresh, enlarged text", flush=True)
+    browser.close()
+    assert not errors, errors
