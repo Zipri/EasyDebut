@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { initial, transition, groups, lessons } from "../src/lesson";
-import { chooseLine, studied, matchLine, hint } from "../src/practice";
+import { matchLine, hint } from "../src/practice";
 import { pattern } from "../src/feedback";
 import { defaults, readTheme } from "../src/theme";
 
@@ -18,7 +18,7 @@ test("Every trainable position has two Russian clues without notation", () => {
         assert.notEqual(hint(m, 1), hint(m, 2));
         keys.add(m.before + " " + m.from + m.to);
       }
-  assert.equal(keys.size, 221);
+  assert.equal(keys.size, 403);
 });
 test("Mistakes give red, idea, detail, arrow; manual help never regresses", () => {
   let s = initial;
@@ -36,25 +36,6 @@ test("Mistakes give red, idea, detail, arrow; manual help never regresses", () =
   assert.equal(s.hints, 3);
   assert.equal(transition(s, "miss").level, 3);
   assert.equal(transition(s, "correct").clean, 0);
-});
-test("The random pool only contains completed lines for this color, including zero and one", () => {
-  const group = groups.italian;
-  assert.deepEqual(studied(group, {}, "b"), []);
-  const single = studied(group, { italianw: 1, "italian-knightsb": 2 }, "w");
-  assert.equal(chooseLine(single, () => 0.999).id, "italian");
-  assert.equal(
-    chooseLine(
-      studied(
-        group,
-        { italianw: 1, "italian-evansw": 3, "italian-knightsb": 2 },
-        "w",
-      ),
-      () => 0.51,
-    ).id,
-    "italian-evans",
-  );
-  const f = studied(groups.four, { fourw: 1, "four-glekb": 1 }, "w");
-  assert.equal(matchLine(f, f[0], 6, "g2", "g3"), undefined);
 });
 test("Alternate continuations must respect the entire path, including the opponent", () => {
   const pool = groups.four;

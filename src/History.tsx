@@ -8,7 +8,8 @@ import {
   ImageSourcePropType,
 } from "react-native";
 import data from "./history.json";
-import { Icon } from "./Art";
+import { groups } from "./lesson";
+import { Tile, Icon } from "./Art";
 const images: Record<string, ImageSourcePropType> = {
   four: require("./history/four.webp"),
   italian: require("./history/italian.webp"),
@@ -33,6 +34,7 @@ export function History({ id }: { id: string }) {
   const [second, switchTo] = useState(false);
   const entry = records[second ? bonus[id] : id];
   if (!entry) return null;
+  const fen = entry.pic === "board" ? groups[id][0].moves[4].before : undefined;
   const picture = images[entry.pic];
   const source = typeof picture === "string" ? { uri: picture } : picture;
   const landscape = ["edin", "london", "declined", "spanish"].includes(
@@ -47,11 +49,15 @@ export function History({ id }: { id: string }) {
         accessibilityLabel="История дебюта"
         style={s.row}
       >
-        <Image
-          source={source}
-          resizeMode="cover"
-          style={{ width: 48, height: 52, borderRadius: 9 }}
-        />
+        {fen ? (
+          <Tile size={48} side="w" fen={fen} />
+        ) : (
+          <Image
+            source={source}
+            resizeMode="cover"
+            style={{ width: 48, height: 52, borderRadius: 9 }}
+          />
+        )}
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ color: "#bcf184", fontSize: 12, fontWeight: "600" }}>
             История дебюта
@@ -64,16 +70,22 @@ export function History({ id }: { id: string }) {
       </Pressable>
       {open && (
         <View style={{ gap: 10, paddingHorizontal: 15, paddingBottom: 15 }}>
-          <Image
-            source={source}
-            accessibilityLabel={entry.caption}
-            style={{
-              width: "100%",
-              height: landscape ? 156 : 192,
-              borderRadius: 8,
-            }}
-            resizeMode="contain"
-          />
+          {fen ? (
+            <View style={{ alignSelf: "center" }}>
+              <Tile size={180} side="w" fen={fen} />
+            </View>
+          ) : (
+            <Image
+              source={source}
+              accessibilityLabel={entry.caption}
+              style={{
+                width: "100%",
+                height: landscape ? 156 : 192,
+                borderRadius: 8,
+              }}
+              resizeMode="contain"
+            />
+          )}
           <Text style={{ fontSize: 12, color: "#a3afaa", textAlign: "center" }}>
             {entry.caption}
           </Text>

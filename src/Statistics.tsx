@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { View, Text, ScrollView, Pressable, StyleSheet } from "react-native";
 import { Progress, report } from "./progress";
 import { useToday } from "./Activity";
-import { Side, catalog, groups } from "./lesson";
+import { Side, lessons } from "./lesson";
 import { Icon } from "./Art";
 import { duration } from "./days";
 
@@ -129,11 +129,9 @@ export function Statistics({
   const [side, set] = useState<Side | "all">("all");
   const today = useToday(),
     r = report(data, side, today);
-  const total = catalog.reduce(
+  const total = lessons.reduce(
     (n, l) =>
-      n +
-      groups[l.id].length *
-        (side === "all" ? l.sides.length : Number(l.sides.includes(side))),
+      n + (side === "all" ? l.sides.length : Number(l.sides.includes(side))),
     0,
   );
   const max = Math.max(1, ...r.weeks);

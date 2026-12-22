@@ -14,7 +14,7 @@ for (const [name, entries] of Object.entries(prompts)) {
   }
 }
 export function hint(move: Move, level: number) {
-  return hints.get(id(move))?.[level - 1];
+  return (move.clues ?? hints.get(id(move)))?.[level - 1];
 }
 
 export function chooseLine(pool: Lesson[], random = Math.random) {
@@ -39,11 +39,4 @@ export function matchLine(
         .every((m, i) => l.moves[i].from === m.from && l.moves[i].to === m.to),
   );
   return options.length ? chooseLine(options) : undefined;
-}
-export function studied(
-  pool: Lesson[],
-  counts: Record<string, number>,
-  side: Side,
-) {
-  return pool.filter((l) => counts[l.id + side] > 0);
 }

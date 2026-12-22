@@ -1,4 +1,18 @@
 import {
+  Route,
+  Task,
+  eligible,
+  draw,
+  modeFor,
+  remember,
+  queueRoute,
+  dueTasks,
+  difficultTasks,
+  levels,
+  colors,
+} from "./src/review";
+import { traps } from "./src/lesson";
+import {
   migrate,
   complete,
   checks,
@@ -12,8 +26,8 @@ import { Statistics } from "./src/Statistics";
 import { clock } from "./src/services";
 import { BoardOptions, ResponseOptions, DailyOptions } from "./src/Controls";
 import { sound, syncReminder } from "./src/services";
-import { chooseLine, matchLine, hint, studied } from "./src/practice";
-import { Week, Celebration } from "./src/Activity";
+import { matchLine, hint } from "./src/practice";
+import { useToday, Week, Celebration } from "./src/Activity";
 import { History } from "./src/History";
 import { localDate, activity } from "./src/days";
 
@@ -179,11 +193,12 @@ const sections = [
   "Напоминания",
   "Сортировка",
   "Сбросы",
+  "Случайный режим",
 ];
 const resets = [
   [
     "Сбросить прогресс обучения",
-    "Исчезнут галочки и отметки прохождения за оба цвета. Случайный режим станет доступен после нового прохождения. Серия и статистика сохранятся.",
+    "Исчезнут галочки и отметки прохождения за оба цвета. Очереди повторений и трудных позиций очистятся. Серия и статистика сохранятся.",
   ],
   [
     "Сбросить серию дней",
@@ -222,6 +237,7 @@ function Look({
     theme.remind ? clock(theme.minute) : "Выкл.",
     "Дебюты и варианты",
     "Прогресс, серия и настройки",
+    theme.randomAll ? "Все варианты" : "Только выученные",
   ];
   const back = () => (tab < 0 ? exit() : go(-1));
   const { width, height } = useWindowDimensions();
@@ -263,7 +279,7 @@ function Look({
           [
             [0, 1, 2],
             [3, 4, 5],
-            [6, 7],
+            [6, 8, 7],
           ].map((row) => (
             <View
               key={row[0]}
@@ -300,6 +316,7 @@ function Look({
                           "bell",
                           "sort",
                           "reset",
+                          "shuffle",
                         ] as const
                       )[i]
                     }
@@ -321,6 +338,63 @@ function Look({
               ))}
             </View>
           ))}
+        {tab === 8 && (
+          <>
+            <Label color={muted} size={14}>
+              Общие настройки для «Случайного дебюта» и «Случайного варианта».
+              Выученными считаются только варианты с двумя галочками за
+              выбранный цвет.
+            </Label>
+            {[
+              {
+                title: "Выбирать из",
+                opts: ["Только выученные", "Все варианты"],
+                value: Number(theme.randomAll),
+                set: (n: number) => update({ randomAll: !!n }),
+              },
+              {
+                title: "Сложность варианта",
+                opts: levels,
+                value: theme.randomLevel,
+                set: (n: number) => update({ randomLevel: n }),
+              },
+              {
+                title: "Сторона",
+                opts: colors,
+                value: theme.randomSide,
+                set: (n: number) => update({ randomSide: n }),
+              },
+            ].map((item) => (
+              <View
+                key={item.title}
+                style={[s.card, { gap: 0, marginBottom: 0 }]}
+              >
+                <Label bold size={17}>
+                  {item.title}
+                </Label>
+                {item.opts.map((name, i) => (
+                  <Pressable
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: item.value === i }}
+                    onPress={() => item.set(i)}
+                    key={name}
+                    style={[
+                      s.row,
+                      { justifyContent: "space-between", paddingVertical: 12 },
+                    ]}
+                  >
+                    <Label color={item.value === i ? lime : white}>
+                      {name}
+                    </Label>
+                    {item.value === i && (
+                      <Icon name="check" color={lime} size={18} />
+                    )}
+                  </Pressable>
+                ))}
+              </View>
+            ))}
+          </>
+        )}
         {tab === 6 &&
           (["openingsOrder", "variantsOrder"] as const).map((field, i) => (
             <View key={field} style={[s.card, { marginBottom: 0, gap: 3 }]}>
@@ -348,6 +422,63 @@ function Look({
               ))}
             </View>
           ))}
+        {tab === 8 && (
+          <>
+            <Label color={muted} size={14}>
+              Общие настройки для «Случайного дебюта» и «Случайного варианта».
+              Выученными считаются только варианты с двумя галочками за
+              выбранный цвет.
+            </Label>
+            {[
+              {
+                title: "Выбирать из",
+                opts: ["Только выученные", "Все варианты"],
+                value: Number(theme.randomAll),
+                set: (n: number) => update({ randomAll: !!n }),
+              },
+              {
+                title: "Сложность варианта",
+                opts: levels,
+                value: theme.randomLevel,
+                set: (n: number) => update({ randomLevel: n }),
+              },
+              {
+                title: "Сторона",
+                opts: colors,
+                value: theme.randomSide,
+                set: (n: number) => update({ randomSide: n }),
+              },
+            ].map((item) => (
+              <View
+                key={item.title}
+                style={[s.card, { gap: 0, marginBottom: 0 }]}
+              >
+                <Label bold size={17}>
+                  {item.title}
+                </Label>
+                {item.opts.map((name, i) => (
+                  <Pressable
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: item.value === i }}
+                    onPress={() => item.set(i)}
+                    key={name}
+                    style={[
+                      s.row,
+                      { justifyContent: "space-between", paddingVertical: 12 },
+                    ]}
+                  >
+                    <Label color={item.value === i ? lime : white}>
+                      {name}
+                    </Label>
+                    {item.value === i && (
+                      <Icon name="check" color={lime} size={18} />
+                    )}
+                  </Pressable>
+                ))}
+              </View>
+            ))}
+          </>
+        )}
         {tab === 6 && (
           <Label color={muted} size={13}>
             Рекомендуемый порядок начинается с базовых линий. Кнопка «Далее»
@@ -601,7 +732,8 @@ function Home({ theme, change }: Settings) {
   const [data, save] = useState(() => migrate());
   const { days, counts } = data;
   const [blocked, setBlocked] = useState(false);
-  const [random, setRandom] = useState(false);
+  const [route, setRoute] = useState<Route>();
+  const today = useToday();
   const [variants, setVariants] = useState<Lesson>(),
     [look, showLook] = useState(false);
 
@@ -693,7 +825,7 @@ function Home({ theme, change }: Settings) {
     );
   const list = ordered(
     variants
-      ? groups[variants.id]
+      ? groups[variants.id].filter((l) => l.sides.includes(side))
       : catalog.filter((l) => l.sides.includes(side)),
     variants ? theme.variantsOrder : theme.openingsOrder,
   );
@@ -702,47 +834,85 @@ function Home({ theme, change }: Settings) {
   const progress = list.filter((l) =>
     variants ? counts[l.id + side] : completed(l) === groups[l.id].length,
   ).length;
-  const pool = studied(list, counts, side);
-  function shuffle() {
-    if (!pool.length) return;
-    setRandom(true);
-    open(chooseLine(pool));
+
+  const options = eligible(data, theme, side, variants);
+  const due = dueTasks(data, today),
+    difficult = difficultTasks(data);
+  const drill = route?.kind === "trouble";
+  function launch(r: Route | undefined) {
+    if (!r) return;
+    setRoute(r);
+    open(r.task.line);
     setMode("practice");
     restart((x) => x + 1);
   }
-  if (line)
+  function home() {
+    open(undefined);
+    setVariants(undefined);
+    setRoute(undefined);
+  }
+  function goToGroup() {
+    if (route) {
+      setVariants(route.task.opening);
+      setSide(route.task.side);
+    }
+    open(undefined);
+    setRoute(undefined);
+  }
+  function shuffle(previous?: Task) {
+    launch(draw(options, !variants, previous));
+  }
+  if (line) {
+    const locked = route?.kind === "review" || drill;
+    const player = route?.task.side ?? side;
     return (
       <Training
         key={session}
-        {...{ line, side, mode }}
-        pool={random ? pool : undefined}
+        line={line}
+        side={player}
+        mode={mode}
+        route={route}
+        pool={route?.pool}
+        track={(l, ply, solved) =>
+          save((p) => remember(p, l, player, ply, solved))
+        }
         next={(played) => {
-          const target = random
-            ? (chooseLine(pool.filter((l) => l.id !== played.id)) ?? played)
-            : nextLine(list, played);
+          if (route) {
+            if (locked) {
+              const i = route.index + 1;
+              if (i >= route.queue.length) home();
+              else
+                launch(
+                  queueRoute(route.queue, drill ? "trouble" : "review", i),
+                );
+            } else shuffle({ ...route.task, line: played });
+            return;
+          }
+          const target = nextLine(list, played);
           open(target);
-          setMode("practice");
+          setMode(modeFor(data, target, side));
           restart((x) => x + 1);
         }}
         repeat={(played, m) => {
+          if (route)
+            setRoute({
+              ...route,
+              task: { ...route.task, line: played },
+              pool: [played],
+            });
           open(played);
           setMode(m);
           restart((x) => x + 1);
         }}
         exit={() => open(undefined)}
-        home={() => {
-          open(undefined);
-          setVariants(undefined);
-        }}
+        showGroup={goToGroup}
+        home={home}
         reset={(m) => {
-          if (random) {
-            shuffle();
-            return;
-          }
           setMode(m);
           restart((x) => x + 1);
         }}
         finish={(attempt) => {
+          if (drill) return 0;
           const next = complete(data, attempt);
           save(next);
           return days.includes(attempt.day)
@@ -751,6 +921,7 @@ function Home({ theme, change }: Settings) {
         }}
       />
     );
+  }
   return (
     <ScrollView
       key={variants?.id ?? "home"}
@@ -818,6 +989,44 @@ function Home({ theme, change }: Settings) {
       ) : (
         <Week days={days} />
       )}
+      {!variants && (
+        <>
+          {due.length > 0 && (
+            <Pressable
+              onPress={() => launch(queueRoute(due, "review"))}
+              style={[s.card, s.row, { backgroundColor: "#303f2b" }]}
+            >
+              <View style={{ flex: 1, gap: 4 }}>
+                <Label bold color={lime} size={16}>
+                  Сегодня стоит повторить
+                </Label>
+                <Label color={white} size={13}>
+                  В очереди · {due.length}
+                </Label>
+              </View>
+              <Label color={lime} bold>
+                Начать
+              </Label>
+              <Icon name="next" size={18} color={lime} />
+            </Pressable>
+          )}
+          {difficult.length > 0 && (
+            <Pressable
+              onPress={() => launch(queueRoute(difficult, "trouble"))}
+              style={[s.card, s.row]}
+            >
+              <Icon name="target" color="#ffca80" />
+              <View style={{ flex: 1 }}>
+                <Label bold>Трудные позиции · {difficult.length}</Label>
+                <Label size={13} color={muted}>
+                  Решить с места ошибки
+                </Label>
+              </View>
+              <Icon name="next" size={17} />
+            </Pressable>
+          )}
+        </>
+      )}
       {!variants || variants.sides === "wb" ? (
         <Bar
           value={side}
@@ -837,7 +1046,7 @@ function Home({ theme, change }: Settings) {
         ]}
       >
         <Label bold size={22}>
-          {variants ? "Варианты" : "Дебюты"}
+          {variants === traps ? "Ловушки" : variants ? "Варианты" : "Дебюты"}
         </Label>
         <Label size={13} color={muted}>
           Пройдено {progress} из {list.length}
@@ -848,56 +1057,59 @@ function Home({ theme, change }: Settings) {
           Не удалось сохранить прогресс на устройстве
         </Label>
       )}
-      {variants && (
+
+      {variants !== traps && (
         <Pressable
           accessibilityRole="button"
-          onPress={shuffle}
-          disabled={!pool.length}
-          accessibilityState={{ disabled: !pool.length }}
-          style={[
-            s.card,
-            s.row,
-            { backgroundColor: "#29352c", opacity: pool.length ? 1 : 0.7 },
-          ]}
+          onPress={() => {
+            if (options.length) shuffle();
+            else {
+              go(8);
+              showLook(true);
+            }
+          }}
+          style={[s.card, s.row, { backgroundColor: "#29352c" }]}
         >
+          <Icon name="shuffle" color={lime} size={20} />
           <View style={{ flex: 1, gap: 4 }}>
             <Label bold color={lime} size={16}>
-              Случайный вариант
+              {variants ? "Случайный вариант" : "Случайный дебют"}
             </Label>
             <Label size={13} color={white}>
-              {pool.length
-                ? "Один из пройденных вариантов дебюта"
-                : "Сначала пройди один вариант за этот цвет"}
+              {options.length
+                ? (theme.randomAll ? "Все варианты" : "Только выученные") +
+                  " · " +
+                  (theme.randomSide === 0
+                    ? side === "w"
+                      ? "Белые"
+                      : "Чёрные"
+                    : colors[theme.randomSide]) +
+                  (theme.randomLevel ? " · " + levels[theme.randomLevel] : "")
+                : "Нет подходящих вариантов · Изменить фильтры"}
             </Label>
           </View>
-          <Icon name="next" size={18} color={lime} />
+          <Icon
+            name={options.length ? "next" : "settings"}
+            size={18}
+            color={lime}
+          />
         </Pressable>
       )}
-      {variants && pool.length > 0 && (
-        <View
-          style={[
-            s.row,
-            {
-              marginBottom: 12,
-              justifyContent: "center",
-              gap: 6,
-              flexWrap: "wrap",
-            },
-          ]}
+      {!variants && (
+        <Pressable
+          accessibilityRole="button"
+          style={[s.card, s.row]}
+          onPress={() => setVariants(traps)}
         >
-          <View style={[s.row, { gap: 3 }]}>
-            <Icon name="check" color={lime} size={18} />
-            <Label color={muted} size={12}>
-              Изучено
+          <Icon name="target" color="#ffca80" />
+          <View style={{ flex: 1, gap: 3 }}>
+            <Label bold>Дебютные ловушки</Label>
+            <Label color={muted} size={13}>
+              Поставить ловушку или распознать её
             </Label>
           </View>
-          <View style={[s.row, { gap: 3 }]}>
-            <Icon name="double" color={lime} size={18} />
-            <Label color={muted} size={12}>
-              Изучено и без ошибок
-            </Label>
-          </View>
-        </View>
+          <Icon name="next" color={muted} size={18} />
+        </Pressable>
       )}
       {list.map((l) => {
         const group = !variants;
@@ -911,9 +1123,9 @@ function Home({ theme, change }: Settings) {
                 setVariants(l);
                 return;
               }
-              setRandom(false);
+              setRoute(undefined);
               open(l);
-              setMode(n ? "practice" : "study");
+              setMode(modeFor(data, l, side));
             }}
             style={({ pressed }) => [
               s.row,
@@ -947,7 +1159,11 @@ function Home({ theme, change }: Settings) {
                 ) : (
                   <>
                     <Label size={12} color={l.level === 1 ? lime : "#ffca80"}>
-                      {l.level === 1 ? "Лёгкий" : "Средний"}
+                      {l.level === 1
+                        ? "Лёгкий"
+                        : l.level === 2
+                          ? "Средний"
+                          : "Сложный"}
                     </Label>
                     <Label color={muted} size={12}>
                       · {total(l, side)}{" "}
@@ -957,11 +1173,6 @@ function Home({ theme, change }: Settings) {
                           ? "хода"
                           : "ходов"}
                     </Label>
-                    {!n && counts[l.id + side] > 0 && (
-                      <Label color={muted} size={12}>
-                        Тренировка
-                      </Label>
-                    )}
                     {!!n && (
                       <View
                         accessible
@@ -987,13 +1198,16 @@ function Home({ theme, change }: Settings) {
         );
       })}
       <Label center size={12} color={muted}>
-        EasyDebut · 0.6.0
+        EasyDebut · 0.7.0
       </Label>
     </ScrollView>
   );
 }
 function Training({
   line: first,
+  route,
+  track,
+  showGroup,
   pool,
   next,
   repeat,
@@ -1005,6 +1219,9 @@ function Training({
   finish,
 }: {
   line: Lesson;
+  route?: Route;
+  track: (l: Lesson, ply: number, solved: boolean) => void;
+  showGroup: () => void;
   pool?: Lesson[];
   next: (l: Lesson) => void;
   repeat: (l: Lesson, m: Mode) => void;
@@ -1017,7 +1234,14 @@ function Training({
 }) {
   const { width, height } = useWindowDimensions(),
     ins = useSafeAreaInsets();
-  const [line, setLine] = useState(first);
+  const single = route?.kind === "trouble";
+  const queued = single || route?.kind === "review";
+  const endQueue = queued && route.index === route.queue.length - 1;
+  const [line, setLine] = useState(() => {
+    if (!single) return first;
+    const step = first.moves[route.task.ply!];
+    return { ...first, moves: [step], final: step.after };
+  });
   const theme = React.useContext(Appearance);
   const [stats, setStats] = useState(initial);
   const undo = useRef<(typeof initial)[]>([]);
@@ -1028,7 +1252,11 @@ function Training({
     action: Parameters<typeof transition>[1],
     branch?: Lesson,
   ) => {
+    if (action === "miss" || action === "hint")
+      track(single ? first : line, single ? route.task.ply! : stats.ply, false);
     if (action === "correct") {
+      if (single && !stats.errors && !stats.hints)
+        track(first, route.task.ply!, true);
       if (mode === "study") undo.current.push(stats);
       if (branch) setLine(branch);
     }
@@ -1094,6 +1322,16 @@ function Training({
         ? "Верно!"
         : "Ход белых";
   const note = notes(mode, line, ply, side);
+  const title = single
+    ? "Трудная позиция"
+    : route?.kind === "review"
+      ? "Повторение"
+      : route?.kind === "opening"
+        ? "Случайный дебют"
+        : "Случайный вариант";
+  const resultTitle = route
+    ? route.task.opening.title + " · " + line.title
+    : line.title;
   const [detail, detailSet] = useState(-1);
   const showReply = detail === ply && !!note?.reply;
   return (
@@ -1118,9 +1356,11 @@ function Training({
             </Pressable>
             <View style={{ flex: 1 }}>
               <Label center size={16} bold>
-                {pool && !done ? "Случайный вариант" : line.title}
+                {pool && !done ? title : line.title}
               </Label>
               <Label center size={13} color={muted}>
+                {queued &&
+                  route.index + 1 + " из " + route.queue.length + " · "}
                 {side === "w" ? "Белые" : "Чёрные"} ·{" "}
                 {done
                   ? "Готово"
@@ -1137,6 +1377,11 @@ function Training({
               <Icon name="reset" />
             </Pressable>
           </View>
+          {route && !done && (queued || route.kind === "opening") && (
+            <Label center size={14} color={lime}>
+              {queued ? resultTitle : route.task.opening.title}
+            </Label>
+          )}
           {!pool && (
             <Bar
               value={mode}
@@ -1205,7 +1450,7 @@ function Training({
             <Board
               key={size + "-" + revision}
               match={(from, to) =>
-                pool ? matchLine(pool, line, ply, from, to) : line
+                pool && !single ? matchLine(pool, line, ply, from, to) : line
               }
               size={size}
               side={side}
@@ -1324,7 +1569,11 @@ function Training({
             <View style={[s.row, { justifyContent: "space-between" }]}>
               <View style={{ flex: 1 }}>
                 <Label size={20} bold>
-                  {study ? "Вариант изучен!" : "Дебют пройден!"}
+                  {single
+                    ? "Ход найден!"
+                    : study
+                      ? "Вариант изучен!"
+                      : "Дебют пройден!"}
                 </Label>
               </View>
               <Pressable hitSlop={9} onPress={() => hide(true)}>
@@ -1334,8 +1583,15 @@ function Training({
               </Pressable>
             </View>
             <Label center color={muted}>
-              {line.title} · {secs} сек.
+              {resultTitle} · {secs} сек.
             </Label>
+            {single && (
+              <Label color={lime}>
+                {errors || hints
+                  ? "Позиция останется для повторения. Реши её без ошибок и подсказок."
+                  : "Решено самостоятельно. Позиция убрана из списка."}
+              </Label>
+            )}
             {celebrate > 0 && <Celebration days={celebrate} />}
             <View style={[s.row, { justifyContent: "space-around" }]}>
               {[
@@ -1373,7 +1629,7 @@ function Training({
             <View style={{ gap: 10 }}>
               <View style={s.row}>
                 <Pressable
-                  onPress={() => repeat(line, mode)}
+                  onPress={() => repeat(single ? first : line, mode)}
                   style={[s.primary, { flex: 1 }]}
                 >
                   <Label bold center color={bg} size={14}>
@@ -1387,7 +1643,7 @@ function Training({
                   style={[s.primary, { flex: 1 }]}
                 >
                   <Label bold center color={bg} size={14}>
-                    {study ? "Тренировать" : "Далее"}
+                    {study ? "Тренировать" : endQueue ? "Завершить" : "Далее"}
                   </Label>
                 </Pressable>
               </View>
@@ -1399,7 +1655,7 @@ function Training({
                 </Pressable>
               )}
               <View style={s.row}>
-                <Pressable onPress={exit} style={[s.outline, { flex: 1 }]}>
+                <Pressable onPress={showGroup} style={[s.outline, { flex: 1 }]}>
                   <Label center color={lime} bold size={14}>
                     Варианты
                   </Label>

@@ -1,3 +1,4 @@
+import expansion from "./library.json";
 import { Chess, Square, Color } from "chess.js";
 import variations from "./four.json";
 import extra from "./extra.json";
@@ -15,11 +16,13 @@ export function indexOf(s: Pos, side: Side) {
 }
 export function compile(line: (typeof data)[number]) {
   const chess = new Chess();
-  const moves = line.moves.map(({ san, why }) => {
+  const moves = line.moves.map((item) => {
+    const { san, why } = item;
+    const clues = (item as { clues?: string[] }).clues;
     const { from, to, before, after, color } = chess.move(san, {
       strict: true,
     });
-    return { from, to, before, after, color, why };
+    return { from, to, before, after, color, why, clues };
   });
   return {
     ...line,
@@ -73,6 +76,24 @@ for (const line of catalog) {
       ),
   ];
 }
+const bank: Record<string, typeof expansion.bank.e4> = expansion.bank;
+function addGroup(group: (typeof expansion.library)[number]): Lesson {
+  const entries = group.lines.map((l) =>
+    compile({ ...l, moves: l.moves.map((k) => bank[k]) }),
+  );
+  groups[group.id] = entries;
+  return {
+    ...entries[0],
+    id: group.id,
+    title: group.title,
+    description: group.description,
+    sides: "wb",
+  };
+}
+for (const g of expansion.library)
+  if (g.id !== "traps") catalog.push(addGroup(g));
+export const traps = addGroup(expansion.library.find((g) => g.id === "traps")!);
+export const collections = [...catalog, traps];
 export const lessons = Object.values(groups).flat();
 export function notes(mode: Mode, line: Lesson, ply: number, side: Side) {
   if (mode !== "study") return null;

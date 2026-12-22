@@ -1,5 +1,6 @@
-import { catalog, groups, Lesson, Mode, Side } from "./lesson";
-import { readDays } from "./days";
+import { Schedule, Difficult, restoreSchedule, scheduleNext } from "./review";
+import { collections, groups, Lesson, Mode, Side } from "./lesson";
+import { localDate, readDays } from "./days";
 
 export type Attempt = {
   day: string;
@@ -15,6 +16,8 @@ export type Attempt = {
 type Flags = Record<string, boolean>;
 type Counts = Record<string, number>;
 export type Progress = {
+  schedule: Schedule;
+  difficult: Difficult;
   counts: Counts;
   study: Flags;
   perfect: Flags;
@@ -33,6 +36,14 @@ export function migrate(saved: any = {}): Progress {
   );
   return {
     days,
+    schedule:
+      saved.schedule ??
+      restoreSchedule(
+        counts,
+        Array.isArray(saved.log) ? saved.log : [],
+        localDate(),
+      ),
+    difficult: saved.difficult ?? {},
     counts,
     study: saved.study ?? old,
     perfect: saved.perfect ?? {},
@@ -50,6 +61,7 @@ export function complete(p: Progress, a: Attempt): Progress {
     arr.includes(a.day) ? arr : [...arr, a.day].sort();
   return {
     ...p,
+    schedule: scheduleNext(p.schedule, a),
     counts: { ...p.counts, [k]: (p.counts[k] || 0) + 1 },
     study: a.mode === "study" ? { ...p.study, [k]: true } : p.study,
     perfect:
@@ -67,7 +79,7 @@ export function clearProgress(
 ): Progress {
   return kind === "series"
     ? { ...p, days: [] }
-    : { ...p, counts: {}, study: {}, perfect: {} };
+    : { ...p, counts: {}, study: {}, perfect: {}, schedule: {}, difficult: {} };
 }
 export const sorts = ["Рекомендуемый порядок", "По алфавиту", "По сложности"];
 const alphabet = " абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
@@ -106,7 +118,7 @@ export function report(p: Progress, side: Side | "all", today: string) {
   ) => arr.reduce((v, a) => v + a[field], 0);
   const moves = sum(training, "moves"),
     errors = sum(training, "errors");
-  const hard = catalog
+  const hard = collections
     .filter((l) => side === "all" || l.sides.includes(side))
     .map((l) => {
       const ids = new Set(groups[l.id].map((x) => x.id)),

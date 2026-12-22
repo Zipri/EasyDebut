@@ -101,6 +101,10 @@ test("Every opening has an offline illustration, all histories refer to playable
   for (const item of catalog) assert.ok(item.id in history);
   for (const [id, story] of Object.entries(history)) {
     assert.ok(lessons.some((l) => l.id === id));
+    if (story.pic === "board") {
+      assert.ok(story.source.startsWith("https://"));
+      continue;
+    }
     assert.ok(existsSync("src/history/" + story.pic + ".webp"));
     assert.ok(
       story.source.startsWith("https://") &&

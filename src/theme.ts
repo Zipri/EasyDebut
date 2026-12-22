@@ -74,6 +74,9 @@ export const defaults = {
   minute: 1140,
   openingsOrder: 0,
   variantsOrder: 0,
+  randomSide: 0,
+  randomLevel: 0,
+  randomAll: false,
 };
 export type Theme = typeof defaults;
 export function readTheme(
@@ -91,6 +94,9 @@ export function readTheme(
   const old = (base: number) =>
     Math.min(100, Math.round(base * [0.55, 1, 1.5][previous]));
   return {
+    randomSide: index(value?.randomSide, 4),
+    randomLevel: index(value?.randomLevel, 4),
+    randomAll: value?.randomAll === true,
     openingsOrder: index(value?.openingsOrder, 3),
     variantsOrder: index(value?.variantsOrder, 3),
     pick: number(value?.pick, old(40)),
