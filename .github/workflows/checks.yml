@@ -23,6 +23,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci
+      - run: node scripts/metadata.mjs --check
       - run: npm run check
       - run: npm test
       - run: npm run preview
@@ -33,3 +34,5 @@ jobs:
           pip install playwright==1.56.0
           python -m playwright install --with-deps chromium
           python scripts/smoke.py
+          node scripts/preview.mjs --test-updates
+          python scripts/updates-smoke.py

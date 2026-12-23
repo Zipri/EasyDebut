@@ -1,0 +1,103 @@
+name: Android APK
+on:
+  push:
+    tags: ['v*']
+    branches: [main]
+    paths: ['app.json', 'plugins/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a signed release from main
+        type: boolean
+        default: false
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+  build:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: node scripts/metadata.mjs --check
+      - run: npm ci
+      - name: Install Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+      - name: Build ARM64 without access to signing secrets
+        env:
+          NODE_ENV: production
+        run: |
+          npx expo prebuild -p android --no-install
+          cd android
+          ./gradlew --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a :app:assembleRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: intermediate-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  release:
+    needs: build
+    if: >-
+      github.repository == 'Zipri/EasyDebut' &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish))
+    runs-on: ubuntu-24.04
+    environment: android-release
+    timeout-minutes: 15
+    concurrency: easydebut-release
+    permissions:
+      contents: write
+    steps:
+      - name: Only release the current commit on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: intermediate-apk
+          path: input
+      - name: Prepare tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          node scripts/metadata.mjs --check
+      - name: Sign release APK
+        env:
+          SIGNING_STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${SIGNING_STORE:?Missing Android signing secrets}" "${STORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
+          key=$(mktemp "$RUNNER_TEMP/store.XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SIGNING_STORE" | base64 --decode > "$key"
+          mkdir -p release
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$key" --ks-type PKCS12 \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --ks-key-alias "$KEY_ALIAS" \
+            --out release/EasyDebut.apk input/app-release.apk
+      - name: Verify and publish the stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish.sh

@@ -35,6 +35,9 @@ import { SettingsScreen } from "./Settings";
 import { Training } from "./Training";
 import { useProfile } from "./useProfile";
 import { Backups } from "./Backups";
+import { current } from "./releases";
+import { useUpdates } from "./useUpdates";
+import { UpdateBanner, updateTab } from "./Updates";
 export function Home({ theme, change }: Settings) {
   const [tab, go] = useState(-1),
     [statsOpen, openStats] = useState(false);
@@ -58,6 +61,11 @@ export function Home({ theme, change }: Settings) {
   const [variants, setVariants] = useState<Lesson>(),
     [look, showLook] = useState(false);
 
+  const updates = useUpdates(
+    ready,
+    theme.autoUpdateCheck,
+    look && tab === updateTab,
+  );
   const [line, open] = useState<Lesson>();
   const [mode, setMode] = useState<Mode>("study"),
     [session, restart] = useState(0);
@@ -135,7 +143,7 @@ export function Home({ theme, change }: Settings) {
   if (look)
     return (
       <SettingsScreen
-        {...{ theme, change, side, blocked, tab, go, data, restore }}
+        {...{ theme, change, side, blocked, tab, go, data, restore, updates }}
         reset={(kind) => save((p) => clearProgress(p, kind))}
         exit={() => showLook(false)}
       />
@@ -303,8 +311,33 @@ export function Home({ theme, change }: Settings) {
           accessibilityLabel="Настройки"
         >
           <Icon name="settings" color={lime} />
+          {updates.release && (
+            <View
+              accessibilityLabel="Есть обновление"
+              style={{
+                position: "absolute",
+                width: 12,
+                height: 12,
+                borderRadius: 6,
+                borderColor: bg,
+                borderWidth: 2,
+                top: -2,
+                right: -2,
+                backgroundColor: lime,
+              }}
+            />
+          )}
         </Pressable>
       </View>
+      {!variants && (
+        <UpdateBanner
+          updates={updates}
+          open={() => {
+            go(updateTab);
+            showLook(true);
+          }}
+        />
+      )}
       {variants ? (
         <History key={variants.id} id={variants.id} />
       ) : (
@@ -526,7 +559,7 @@ export function Home({ theme, change }: Settings) {
         );
       })}
       <Label center size={12} color={muted}>
-        EasyDebut · 0.8.0
+        EasyDebut · {current}
       </Label>
     </ScrollView>
   );

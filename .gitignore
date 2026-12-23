@@ -8,3 +8,10 @@ dist/
 *.jks
 *.p12
 .env*
+
+/release/
+*.pass
+*signing-password*
+*.idsig
+*.pem
+*.key

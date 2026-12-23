@@ -16,3 +16,4 @@ tools="$ANDROID_HOME/build-tools/36.0.0"
 "$tools/apksigner" sign --ks "$KEYSTORE" --ks-key-alias easydebut --out "$output" android/app/build/outputs/apk/release/app-release.apk
 "$tools/apksigner" verify --verbose --print-certs "$output"
 "$tools/zipalign" -c -P 16 4 "$output"
+bash scripts/verify-release.sh "$output"

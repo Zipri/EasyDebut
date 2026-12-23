@@ -17,6 +17,10 @@ import { four, Side } from "./lesson";
 import { Tile, Figure, Icon } from "./Art";
 import { lime, bg, panel, white, muted, Label, s, Settings } from "./ui";
 import { Backups, BackupProps } from "./Backups";
+import { UpdatePage, updateTab } from "./Updates";
+import { supportsUpdates } from "./updateService";
+import { current } from "./releases";
+import type { Updates } from "./useUpdates";
 const sections = [
   "Фигуры",
   "Цвета",
@@ -28,6 +32,7 @@ const sections = [
   "Сбросы",
   "Случайный режим",
   "Резервная копия",
+  "Обновления",
 ];
 const resets = [
   [
@@ -53,6 +58,7 @@ export function SettingsScreen({
   go,
   data,
   restore,
+  updates,
   reset,
 }: {
   exit: () => void;
@@ -60,6 +66,7 @@ export function SettingsScreen({
   blocked: boolean;
   tab: number;
   go: (n: number) => void;
+  updates: Updates;
   reset: (kind: "learning" | "series") => void;
 } & Settings &
   BackupProps) {
@@ -76,6 +83,7 @@ export function SettingsScreen({
     "Прогресс, серия и настройки",
     theme.randomAll ? "Все варианты" : "Только выученные",
     "Экспорт и импорт",
+    updates.release ? "Доступна " + updates.release.version : current,
   ];
   const back = () => (tab < 0 ? exit() : go(-1));
   const { width, height } = useWindowDimensions();
@@ -120,7 +128,7 @@ export function SettingsScreen({
             [0, 1, 2],
             [3, 4, 5],
             [6, 8],
-            [9, 7],
+            supportsUpdates ? [9, updateTab, 7] : [9, 7],
           ].map((row) => (
             <View
               key={row[0]}
@@ -159,6 +167,7 @@ export function SettingsScreen({
                           "reset",
                           "shuffle",
                           "backup",
+                          "update",
                         ] as const
                       )[i]
                     }
@@ -171,7 +180,10 @@ export function SettingsScreen({
                     </Label>
                   </View>
                   <View style={{ maxWidth: "43%" }}>
-                    <Label color={muted} size={13}>
+                    <Label
+                      color={i === updateTab && updates.release ? lime : muted}
+                      size={13}
+                    >
                       {detail[i]}
                     </Label>
                   </View>
@@ -180,6 +192,9 @@ export function SettingsScreen({
               ))}
             </View>
           ))}
+        {tab === updateTab && supportsUpdates && (
+          <UpdatePage {...{ updates, theme, change }} />
+        )}
         {tab === 9 && <Backups data={data} restore={restore} />}
         {tab === 8 && (
           <>

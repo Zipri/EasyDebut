@@ -22,6 +22,28 @@ module.exports = (config) =>
         const app = AndroidConfig.Manifest.getMainApplicationOrThrow(
           mod.modResults,
         );
+        const authority = mod.android.package + ".updates";
+        app.provider = [
+          ...(app.provider || []).filter(
+            (p) => p.$["android:authorities"] !== authority,
+          ),
+          {
+            $: {
+              "android:name": ".UpdateFileProvider",
+              "android:authorities": authority,
+              "android:exported": "false",
+              "android:grantUriPermissions": "true",
+            },
+            "meta-data": [
+              {
+                $: {
+                  "android:name": "android.support.FILE_PROVIDER_PATHS",
+                  "android:resource": "@xml/update_paths",
+                },
+              },
+            ],
+          },
+        ];
         const name = ".DailyReminder";
         app.receiver = [
           ...(app.receiver || []).filter((r) => r.$["android:name"] !== name),
@@ -54,7 +76,12 @@ module.exports = (config) =>
           anchor,
           anchor + "\n              add(TactilePackage())",
         );
-      for (const file of ["Tactile.kt", "TrainingServices.kt", "Backup.kt"])
+      for (const file of [
+        "Tactile.kt",
+        "TrainingServices.kt",
+        "Backup.kt",
+        "Updates.kt",
+      ])
         fs.copyFileSync(
           path.join(__dirname, file),
           path.join(path.dirname(app.path), file),
@@ -63,8 +90,12 @@ module.exports = (config) =>
         mod.modRequest.platformProjectRoot,
         "app/src/main/res",
       );
-      for (const dir of ["raw", "drawable"])
+      for (const dir of ["raw", "drawable", "xml"])
         fs.mkdirSync(path.join(res, dir), { recursive: true });
+      fs.writeFileSync(
+        path.join(res, "xml/update_paths.xml"),
+        '<paths><cache-path name="release" path="updates/"/></paths>',
+      );
       for (const file of fs
         .readdirSync(path.join(__dirname, "cues"))
         .filter((f) => f.endsWith(".ogg")))

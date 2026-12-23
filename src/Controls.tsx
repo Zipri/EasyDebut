@@ -15,7 +15,7 @@ import { Cue } from "./services";
 
 const green = "#bcf184",
   muted = "#b3bfba";
-function Toggle({
+export function Toggle({
   title,
   on,
   toggle,
