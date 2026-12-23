@@ -1,0 +1,38 @@
+name: Publish signed EasyDebut 0.9.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/first-release.yml']
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+  publish:
+    needs: checks
+    if: github.repository == 'Zipri/EasyDebut' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: easydebut-release
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Fetch already signed APK for the first release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir release
+          for blob in c73936fb2f5106b319847665fc51cebcc82acc2b da237237c13c2e76040dc421590f8001be09e1fe 7b7cec75c390847ade9a56d0e128cd01b2fc35d6 44e3d1f55b788d0c56460ef48917408974aaa873 550509a77e5257a8f1e0b96e5dab3ec0494253b9 e5f5366b3929c1776310321b7dcbc1e96f88a545 5f39903a35608cf7a56e6e5969348b8d483a983b f5f57cbe0fab796e7e63fc44ded8601e7bd525c5; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$blob" --jq .content | base64 --decode >> release/EasyDebut.apk
+          done
+          echo '52fde950f3cd891df167127fc0c89873992d1b2ddd1cafd737ea908ce1e55570  release/EasyDebut.apk' | sha256sum --check
+      - name: Prepare Android verifier
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"'
+      - name: Verify package identity, signing certificate and version before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish.sh
