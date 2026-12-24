@@ -1,3 +1,4 @@
+import { browserApp, InstallPage } from "./Pwa";
 import { levels, colors } from "./review";
 import { sorts } from "./progress";
 import { clock, sound } from "./services";
@@ -33,6 +34,7 @@ const sections = [
   "Случайный режим",
   "Резервная копия",
   "Обновления",
+  "Веб-приложение",
 ];
 const resets = [
   [
@@ -84,6 +86,7 @@ export function SettingsScreen({
     theme.randomAll ? "Все варианты" : "Только выученные",
     "Экспорт и импорт",
     updates.release ? "Доступна " + updates.release.version : current,
+    "Установка и APK",
   ];
   const back = () => (tab < 0 ? exit() : go(-1));
   const { width, height } = useWindowDimensions();
@@ -126,9 +129,17 @@ export function SettingsScreen({
         {tab < 0 &&
           [
             [0, 1, 2],
-            [3, 4, 5],
+            browserApp
+              ? typeof navigator.vibrate === "function"
+                ? [3, 4]
+                : [3]
+              : [3, 4, 5],
             [6, 8],
-            supportsUpdates ? [9, updateTab, 7] : [9, 7],
+            supportsUpdates
+              ? [9, updateTab, 7]
+              : browserApp
+                ? [9, 11, 7]
+                : [9, 7],
           ].map((row) => (
             <View
               key={row[0]}
@@ -168,6 +179,7 @@ export function SettingsScreen({
                           "shuffle",
                           "backup",
                           "update",
+                          "update",
                         ] as const
                       )[i]
                     }
@@ -195,6 +207,7 @@ export function SettingsScreen({
         {tab === updateTab && supportsUpdates && (
           <UpdatePage {...{ updates, theme, change }} />
         )}
+        {tab === 11 && browserApp && <InstallPage backups={() => go(9)} />}
         {tab === 9 && <Backups data={data} restore={restore} />}
         {tab === 8 && (
           <>

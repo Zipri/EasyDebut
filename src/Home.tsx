@@ -1,3 +1,4 @@
+import { InstallBanner } from "./Pwa";
 import { TrapHub, Challenge } from "./TrapHub";
 import {
   Trap,
@@ -433,6 +434,14 @@ export function Home({ theme, change }: Settings) {
           )}
         </Pressable>
       </View>
+      {!variants && (
+        <InstallBanner
+          open={() => {
+            go(11);
+            showLook(true);
+          }}
+        />
+      )}
       {!variants && (
         <UpdateBanner
           updates={updates}

@@ -34,5 +34,6 @@ jobs:
           pip install playwright==1.56.0
           python -m playwright install --with-deps chromium
           python scripts/smoke.py
+          python scripts/pwa-smoke.py
           node scripts/preview.mjs --test-updates
           python scripts/updates-smoke.py

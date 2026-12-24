@@ -1,6 +1,6 @@
 {
   "name": "easydebut",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "",
   "main": "index.ts",
   "scripts": {
@@ -9,6 +9,7 @@
     "check": "tsc --noEmit",
     "android": "expo run:android",
     "ios": "expo run:ios",
+    "build:web": "node scripts/preview.mjs",
     "preview": "node scripts/preview.mjs"
   },
   "keywords": [],

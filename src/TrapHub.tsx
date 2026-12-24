@@ -199,7 +199,10 @@ export function TrapHub({
                 <Label color={muted} size={13}>
                   {t.teaser}
                 </Label>
-                <Label color="#ffca80" size={12}>
+                <Label
+                  color={t.attack.level === 1 ? lime : "#ffca80"}
+                  size={12}
+                >
                   {["Лёгкая", "Средняя", "Сложная"][t.attack.level - 1]} ·{" "}
                   {color(t.attack)} атакуют
                 </Label>

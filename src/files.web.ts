@@ -1,4 +1,4 @@
-// Local preview adapter for exercising the same confirmation flow in UI tests.
+// Keep file access local. The shared backup screen validates the JSON before import.
 export const files = {
   async save(name: string, json: string) {
     const a = document.createElement("a");
@@ -6,15 +6,17 @@ export const files = {
       new Blob([json], { type: "application/json" }),
     );
     a.download = name;
+    document.body.appendChild(a);
     a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     return true;
   },
   pick(): Promise<string | null> {
     return new Promise((resolve, reject) => {
       const el = document.createElement("input");
       el.type = "file";
-      el.accept = ".json";
+      el.accept = ".json,application/json";
       el.oncancel = () => resolve(null);
       el.onchange = () => {
         const file = el.files?.[0];
