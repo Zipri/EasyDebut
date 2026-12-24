@@ -37,9 +37,21 @@ export function History({ id }: { id: string }) {
   const fen = entry.pic === "board" ? groups[id][0].moves[4].before : undefined;
   const picture = images[entry.pic];
   const source = typeof picture === "string" ? { uri: picture } : picture;
-  const landscape = ["edin", "london", "declined", "spanish"].includes(
-    entry.pic,
-  );
+  const aspect: Record<string, number> = {
+    four: 328 / 441,
+    italian: 281 / 460,
+    evans: 344 / 460,
+    edin: 560 / 409,
+    london: 560 / 361,
+    spanish: 560 / 321,
+    queen: 335 / 460,
+    declined: 560 / 302,
+    caro: 333 / 460,
+    scandi: 332 / 460,
+    paris: 346 / 460,
+    winawer: 353 / 460,
+  };
+  const ratio = aspect[entry.pic] ?? 1;
   return (
     <View style={s.card}>
       <Pressable
@@ -49,15 +61,17 @@ export function History({ id }: { id: string }) {
         accessibilityLabel="История дебюта"
         style={s.row}
       >
-        {fen ? (
-          <Tile size={48} side="w" fen={fen} />
-        ) : (
-          <Image
-            source={source}
-            resizeMode="cover"
-            style={{ width: 48, height: 52, borderRadius: 9 }}
-          />
-        )}
+        <View style={s.clip}>
+          {fen ? (
+            <Tile size={48} side="w" fen={fen} />
+          ) : (
+            <Image
+              source={source}
+              resizeMode="cover"
+              style={{ width: 48, height: 52, borderRadius: 9 }}
+            />
+          )}
+        </View>
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ color: "#bcf184", fontSize: 12, fontWeight: "600" }}>
             История дебюта
@@ -71,20 +85,32 @@ export function History({ id }: { id: string }) {
       {open && (
         <View style={{ gap: 10, paddingHorizontal: 15, paddingBottom: 15 }}>
           {fen ? (
-            <View style={{ alignSelf: "center" }}>
+            <View style={[s.clip, { alignSelf: "center" }]}>
               <Tile size={180} side="w" fen={fen} />
             </View>
           ) : (
-            <Image
-              source={source}
-              accessibilityLabel={entry.caption}
-              style={{
-                width: "100%",
-                height: landscape ? 156 : 192,
-                borderRadius: 8,
-              }}
-              resizeMode="contain"
-            />
+            <View
+              style={[
+                s.clip,
+                {
+                  alignSelf: "center",
+                  width: "100%",
+                  maxWidth: Math.round(ratio * (ratio > 1 ? 170 : 192)),
+                  aspectRatio: ratio,
+                },
+              ]}
+            >
+              <Image
+                source={source}
+                accessibilityLabel={entry.caption}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  borderRadius: 8,
+                }}
+                resizeMode="cover"
+              />
+            </View>
           )}
           <Text style={{ fontSize: 12, color: "#a3afaa", textAlign: "center" }}>
             {entry.caption}
@@ -116,6 +142,7 @@ export function History({ id }: { id: string }) {
   );
 }
 const s = StyleSheet.create({
+  clip: { overflow: "hidden", borderRadius: 10 },
   card: { backgroundColor: "#1c2221", borderRadius: 16, marginBottom: 15 },
   row: { padding: 12, flexDirection: "row", alignItems: "center", gap: 12 },
   title: { fontSize: 16, color: "#f5f7ef", fontWeight: "600" },

@@ -96,13 +96,16 @@ export function Training({
   const gutter = theme.coordinates ? 16 : 0;
   const space = width - ins.left - ins.right - 24;
   const landscape = space >= 540 && space > available;
+  const strips = theme.captures ? 56 : 0;
   const size = landscape
-    ? Math.floor(Math.min(available - 20 - gutter, space - 300 - gutter, 550))
+    ? Math.floor(
+        Math.min(available - 20 - gutter - strips, space - 300 - gutter, 550),
+      )
     : Math.floor(
         Math.min(
           space - gutter,
           550 - gutter,
-          Math.max(230, available - (study ? 338 : 293) - gutter),
+          Math.max(230, available - strips - (study ? 338 : 293) - gutter),
         ),
       );
   const show = mine && (study || level === 3) ? 2 : 0;
@@ -150,7 +153,11 @@ export function Training({
   const [detail, detailSet] = useState(-1);
   const showReply = detail === ply && !!note?.reply;
   const chessBoard = (
-    <BoardFrame key="chess" {...{ size, side, gutter }}>
+    <BoardFrame
+      key="chess"
+      fen={step?.before ?? line.final}
+      {...{ size, side, gutter }}
+    >
       <Board
         key={size + "-" + revision}
         match={(from, to) =>

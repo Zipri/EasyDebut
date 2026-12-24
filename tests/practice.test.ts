@@ -18,7 +18,7 @@ test("Every trainable position has two Russian clues without notation", () => {
         assert.notEqual(hint(m, 1), hint(m, 2));
         keys.add(m.before + " " + m.from + m.to);
       }
-  assert.equal(keys.size, 491);
+  assert.equal(keys.size, 561);
 });
 test("Mistakes give red, idea, detail, arrow; manual help never regresses", () => {
   let s = initial;

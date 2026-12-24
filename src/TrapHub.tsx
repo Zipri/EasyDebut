@@ -1,3 +1,5 @@
+import { SearchButton } from "./Finder";
+import { Positions, RememberedList } from "./RememberedList";
 import React, { useState, useContext, useRef, useMemo } from "react";
 import { ScrollView, View, Pressable, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -85,6 +87,8 @@ function Badge({
 }
 type Start = (t: Trap, role: Role, mode: Mode) => void;
 export function TrapHub({
+  positions,
+  search,
   list,
   selected,
   data,
@@ -94,6 +98,8 @@ export function TrapHub({
   challenge,
   start,
 }: {
+  positions: Positions;
+  search: () => void;
   list: Trap[];
   selected?: Trap;
   data: Progress;
@@ -104,8 +110,9 @@ export function TrapHub({
   start: Start;
 }) {
   return (
-    <ScrollView
-      key={selected?.id || "list"}
+    <RememberedList
+      positions={positions}
+      page={selected?.id || "traps"}
       contentContainerStyle={{
         padding: 18,
         maxWidth: 620,
@@ -120,6 +127,7 @@ export function TrapHub({
             {selected?.attack.title ?? "Дебютные ловушки"}
           </Label>
         </View>
+        {!selected && <SearchButton compact open={search} />}
         <Pressable
           onPress={settings}
           accessibilityLabel="Настройки"
@@ -216,7 +224,7 @@ export function TrapHub({
           ))}
         </>
       )}
-    </ScrollView>
+    </RememberedList>
   );
 }
 
@@ -243,13 +251,14 @@ export function Challenge({
   const gutter = theme.coordinates ? 16 : 0,
     space = width - ins.left - ins.right - 24,
     available = height - ins.top - ins.bottom;
+  const strips = theme.captures ? 56 : 0;
   const wide = space >= 600 && space > available;
   const size = Math.floor(
     Math.min(
       510,
       wide
-        ? Math.min(space - 302, available - 30)
-        : Math.min(space, Math.max(230, available - 320)),
+        ? Math.min(space - 302, available - 30 - strips)
+        : Math.min(space, Math.max(230, available - 320 - strips)),
     ) - gutter,
   );
   const side = roleSide(t.defense);
@@ -285,7 +294,10 @@ export function Challenge({
     advance(ply + 1);
   }
   const chess = (
-    <BoardFrame {...{ size, side, gutter }}>
+    <BoardFrame
+      fen={lesson.moves[ply]?.before ?? lesson.final}
+      {...{ size, side, gutter }}
+    >
       <Board
         key={size}
         size={size}

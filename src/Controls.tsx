@@ -8,6 +8,7 @@ import {
   Linking,
   Platform,
 } from "react-native";
+import { Label, lime, s as ui } from "./ui";
 import { Theme } from "./theme";
 import { clock, pickTime, sound, permission } from "./services";
 import { pulse } from "./tactile";
@@ -110,6 +111,48 @@ export function BoardOptions({ theme, change }: Props) {
         on={theme.coordinates}
         toggle={(coordinates) => change({ ...theme, coordinates })}
       />
+      <Label bold>Взятые фигуры</Label>
+      {["Скрыть", "Только фигуры", "Фигуры и перевес"].map((name, i) => (
+        <Pressable
+          key={name}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: theme.captures === i }}
+          onPress={() => change({ ...theme, captures: i })}
+          style={[ui.row, { minHeight: 36 }]}
+        >
+          <View
+            style={{
+              width: 18,
+              height: 18,
+              borderRadius: 9,
+              borderWidth: 2,
+              borderColor: theme.captures === i ? lime : muted,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            {theme.captures === i && (
+              <View
+                style={{
+                  backgroundColor: lime,
+                  width: 8,
+                  height: 8,
+                  borderRadius: 4,
+                }}
+              />
+            )}
+          </View>
+          <Label>{name}</Label>
+        </Pressable>
+      ))}
+      {!!theme.captures && (
+        <Text style={s.help}>
+          Твои взятия — под доской, взятия соперника — над ней.
+          {theme.captures === 2
+            ? " Плюс показывает перевес по материалу. Пешка — 1, конь и слон — по 3, ладья — 5, ферзь — 9."
+            : ""}
+        </Text>
+      )}
       <Slider
         title="Скорость анимации"
         min={50}

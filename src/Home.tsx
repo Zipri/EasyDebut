@@ -1,3 +1,6 @@
+import { Finder, SearchButton } from "./Finder";
+import { Hit, sideFor } from "./catalogSearch";
+import { RememberedList } from "./RememberedList";
 import { InstallBanner } from "./Pwa";
 import { TrapHub, Challenge } from "./TrapHub";
 import {
@@ -54,7 +57,7 @@ export function Home({ theme, change }: Settings) {
   const [tab, go] = useState(-1),
     [statsOpen, openStats] = useState(false);
   const {
-    side,
+    side: preferred,
     setSide,
     data,
     save,
@@ -75,6 +78,42 @@ export function Home({ theme, change }: Settings) {
   const [variants, setVariants] = useState<Lesson>(),
     [look, showLook] = useState(false);
 
+  const positions = React.useRef(new Map<string, number>()).current;
+  const [search, find] = useState<{
+    query: string;
+    origin?: Lesson;
+    hit?: Hit;
+  }>();
+  const side =
+    variants && variants !== traps ? sideFor(variants, preferred) : preferred;
+  function showSearch() {
+    if (search?.hit) {
+      returnToSearch();
+      return;
+    }
+    positions.delete("find");
+    find({ query: "", origin: variants });
+  }
+  function returnToSearch() {
+    if (!search) return;
+    open(undefined);
+    setRoute(undefined);
+    setSelected(undefined);
+    setChallenge(undefined);
+    setVariants(search.origin);
+    find({ ...search, hit: undefined });
+  }
+  function leaveLine() {
+    if (search?.hit?.kind === "Вариант") returnToSearch();
+    else {
+      open(undefined);
+      setRoute(undefined);
+    }
+  }
+  function leaveGroup() {
+    if (search?.hit) returnToSearch();
+    else setVariants(undefined);
+  }
   const updates = useUpdates(
     ready,
     theme.autoUpdateCheck,
@@ -121,6 +160,14 @@ export function Home({ theme, change }: Settings) {
         showLook(false);
         return true;
       }
+      if (search && !search.hit) {
+        find(undefined);
+        return true;
+      }
+      if (!line && search?.hit) {
+        returnToSearch();
+        return true;
+      }
       if (!line && challenge) {
         setChallenge(undefined);
         return true;
@@ -134,13 +181,13 @@ export function Home({ theme, change }: Settings) {
         return true;
       }
       if (!line) return false;
-      open(undefined);
+      leaveLine();
       return true;
     };
     if (Platform.OS === "web") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", back);
     return () => sub.remove();
-  }, [line, look, variants, tab, statsOpen, challenge, selected]);
+  }, [line, look, variants, tab, statsOpen, challenge, selected, search]);
   if (status === "damaged")
     return (
       <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
@@ -194,6 +241,7 @@ export function Home({ theme, change }: Settings) {
     restart((x) => x + 1);
   }
   function home() {
+    find(undefined);
     setSelected(undefined);
     setChallenge(undefined);
     open(undefined);
@@ -288,7 +336,7 @@ export function Home({ theme, change }: Settings) {
           setMode(m);
           restart((x) => x + 1);
         }}
-        exit={() => open(undefined)}
+        exit={leaveLine}
         showGroup={goToGroup}
         home={home}
         reset={(m) => {
@@ -306,8 +354,44 @@ export function Home({ theme, change }: Settings) {
       />
     );
   }
+  function chooseTrap(t: Trap) {
+    if (known(data, t)) setSelected(t);
+    else beginChallenge(t);
+  }
+  if (search && !search.hit)
+    return (
+      <Finder
+        query={search.query}
+        change={(query) => {
+          positions.delete("find");
+          find({ ...search, query });
+        }}
+        exit={() => find(undefined)}
+        side={preferred}
+        positions={positions}
+        pick={(hit) => {
+          find({ ...search, hit });
+          setRoute(undefined);
+          if (hit.kind === "Ловушка") {
+            setVariants(traps);
+            chooseTrap(hit.trap);
+            return;
+          }
+          setVariants(hit.group);
+          if (hit.kind === "Вариант") {
+            open(hit.line);
+            setMode(modeFor(data, hit.line, sideFor(hit.line, preferred)));
+            restart((x) => x + 1);
+          }
+        }}
+      />
+    );
   if (variants === traps) {
     function leave() {
+      if (search?.hit) {
+        returnToSearch();
+        return;
+      }
       setChallenge(undefined);
       setSelected(undefined);
     }
@@ -338,23 +422,24 @@ export function Home({ theme, change }: Settings) {
     }
     return (
       <TrapHub
+        positions={positions}
+        search={showSearch}
         data={data}
         selected={selected}
         list={trapList}
         start={startTrap}
-        choose={(t) => {
-          if (known(data, t)) setSelected(t);
-          else beginChallenge(t);
-        }}
+        choose={chooseTrap}
         challenge={beginChallenge}
-        exit={selected ? leave : home}
+        exit={selected || search?.hit ? leave : home}
         settings={() => showLook(true)}
       />
     );
   }
   return (
-    <ScrollView
-      key={variants?.id ?? "home"}
+    <RememberedList
+      stickyHeaderIndices={variants ? undefined : [1]}
+      positions={positions}
+      page={(variants?.id ?? "home") + ":" + side}
       contentContainerStyle={{
         width: "100%",
         maxWidth: 620,
@@ -364,12 +449,12 @@ export function Home({ theme, change }: Settings) {
         paddingBottom: 24,
       }}
     >
-      <View style={[s.row, { gap: 10, marginBottom: 24 }]}>
+      <View style={[s.row, { gap: 10, marginBottom: variants ? 24 : 8 }]}>
         {variants ? (
           <>
             <Pressable
               accessibilityLabel="К дебютам"
-              onPress={() => setVariants(undefined)}
+              onPress={leaveGroup}
               style={s.icon}
             >
               <Icon name="back" />
@@ -401,6 +486,7 @@ export function Home({ theme, change }: Settings) {
             </Text>
           </>
         )}
+        {variants && <SearchButton compact open={showSearch} />}
         {!variants && (
           <Pressable
             accessibilityLabel="Статистика"
@@ -434,6 +520,11 @@ export function Home({ theme, change }: Settings) {
           )}
         </Pressable>
       </View>
+      {!variants && (
+        <View style={{ backgroundColor: bg, paddingVertical: 8 }}>
+          <SearchButton open={showSearch} />
+        </View>
+      )}
       {!variants && (
         <InstallBanner
           open={() => {
@@ -672,6 +763,6 @@ export function Home({ theme, change }: Settings) {
       <Label center size={12} color={muted}>
         EasyDebut · {current}
       </Label>
-    </ScrollView>
+    </RememberedList>
   );
 }

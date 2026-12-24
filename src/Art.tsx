@@ -280,6 +280,7 @@ export function Icon({
   );
 }
 const icons = {
+  search: "M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L21 21",
   update: "M12 3V16M7 11L12 16L17 11M4 16V20H20V16",
   close: "M6 6L18 18M6 18L18 6",
   backup: "M4 13V20H20V13M12 3V15M7 10L12 15L17 10",

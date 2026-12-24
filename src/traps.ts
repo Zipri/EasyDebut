@@ -59,7 +59,7 @@ export function decide(
       line: { ...line, moves, final: moves[1].after },
     };
   }
-  const step = { ...line.moves[0], from, to, after: m.after };
+  const step = { ...line.moves[0], san: m.san, from, to, after: m.after };
   const single = { ...line, moves: [step], final: m.after };
   // In a mate-in-one puzzle, also show the actual refutation of other blunders.
   if (second || line.moves.length === 2) {
@@ -71,7 +71,7 @@ export function decide(
         outcome: "caught",
         line: {
           ...line,
-          moves: [step, { ...step, from, to, color, before, after }],
+          moves: [step, { ...step, san: mate, from, to, color, before, after }],
           final: after,
         },
       };

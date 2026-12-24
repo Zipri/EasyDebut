@@ -37,7 +37,7 @@ export function compile(line: (typeof data)[number]) {
       prefixCache.set(prefix, step);
     } else chess = undefined;
     fen = step.after;
-    return { ...step, why, clues };
+    return { ...step, san, why, clues };
   });
   return {
     ...line,
@@ -102,7 +102,7 @@ function addGroup(group: (typeof expansion.library)[number]): Lesson {
     id: group.id,
     title: group.title,
     description: group.description,
-    sides: "wb",
+    sides: group.id === "traps" ? "wb" : entries[0].sides,
   };
 }
 for (const g of expansion.library)
