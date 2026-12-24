@@ -16,7 +16,7 @@ for (const side of ["w", "b"] as const) {
     for (let i = 0; i < 64; i++) assert.equal(indexOf(at(i, side), side), i);
   });
   const lines = lessons.filter((l) => l.sides.includes(side));
-  assert.equal(lines.length, 58);
+  assert.equal(lines.length, 67);
   for (const l of lines)
     test(l.title + " " + side, () => {
       const c = new Chess();

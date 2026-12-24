@@ -22,6 +22,7 @@ type Props = {
   size: number;
   show: number;
   explainLast: boolean;
+  playback?: boolean;
   enabled: boolean;
   match: (from: Pos, to: Pos) => Lesson | undefined;
   onResult: (a: "miss" | "correct" | "reply", line?: Lesson) => void;
@@ -34,6 +35,7 @@ export function Board({
   size,
   show,
   explainLast,
+  playback = false,
   enabled,
   match,
   onResult,
@@ -100,9 +102,10 @@ export function Board({
     };
   }, [moving]);
   function play(from: Pos, to: Pos, drag = false) {
-    const branch = step.color === side ? match(from, to) : lesson;
+    const branch = !playback && step.color === side ? match(from, to) : lesson;
     const verdict = classify(board, branch?.moves[ply] ?? step, from, to);
-    if (step.color === side && verdict !== "illegal") pulse(theme, verdict);
+    if (!playback && step.color === side && verdict !== "illegal")
+      pulse(theme, verdict);
     const a = point(from),
       b = point(to),
       right = verdict === "correct";
@@ -162,7 +165,7 @@ export function Board({
               : "miss",
           );
           result.current(
-            right && step.color !== side ? "reply" : verdict,
+            right && (playback || step.color !== side) ? "reply" : verdict,
             branch,
           );
         }
@@ -171,10 +174,13 @@ export function Board({
     });
   }
   useEffect(() => {
-    if (enabled && step && step.color !== side) {
-      play(step.from, step.to);
+    if (!enabled || !step) return;
+    if (playback) {
+      const timer = setTimeout(() => play(step.from, step.to), 400);
+      return () => clearTimeout(timer);
     }
-  }, [step, enabled]);
+    if (step.color !== side) play(step.from, step.to);
+  }, [step, enabled, playback]);
   function square(x: number, y: number) {
     return x >= 0 && y >= 0 && x < size && y < size
       ? at(Math.floor(x / unit) + Math.floor(y / unit) * 8, side)
@@ -188,6 +194,7 @@ export function Board({
       gesture.current ||
       !pos ||
       busy.current ||
+      playback ||
       !enabled ||
       step?.color !== side
     )

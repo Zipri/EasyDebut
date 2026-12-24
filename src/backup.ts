@@ -1,3 +1,4 @@
+import definitions from "./traps.json";
 import { lessons } from "./lesson";
 import { Progress } from "./progress";
 import { intervals, troubleKey } from "./review";
@@ -27,6 +28,12 @@ function calendar(a: string[]) {
 export function validate(data: unknown): asserts data is Progress {
   check(object(data));
   const p = data as Progress;
+  if (p.seenTraps !== undefined)
+    check(
+      Array.isArray(p.seenTraps) &&
+        p.seenTraps.length <= definitions.length &&
+        p.seenTraps.every((id) => definitions.some((t) => t.id === id)),
+    );
   calendar(p.days);
   calendar(p.history);
   for (const field of ["legacy", "counts", "study", "perfect"] as const) {
@@ -106,6 +113,7 @@ export function decodeBackup(raw: string): Progress {
     log,
   } = p;
   return {
+    ...(p.seenTraps ? { seenTraps: p.seenTraps } : {}),
     counts,
     study,
     perfect,

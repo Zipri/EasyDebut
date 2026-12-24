@@ -16,6 +16,7 @@ export type Attempt = {
 type Flags = Record<string, boolean>;
 type Counts = Record<string, number>;
 export type Progress = {
+  seenTraps?: string[];
   schedule: Schedule;
   difficult: Difficult;
   counts: Counts;
@@ -35,6 +36,7 @@ export function migrate(saved: any = {}): Progress {
       .map((k) => [k, true]),
   );
   return {
+    ...(Array.isArray(saved.seenTraps) ? { seenTraps: saved.seenTraps } : {}),
     days,
     schedule:
       saved.schedule ??
@@ -79,7 +81,15 @@ export function clearProgress(
 ): Progress {
   return kind === "series"
     ? { ...p, days: [] }
-    : { ...p, counts: {}, study: {}, perfect: {}, schedule: {}, difficult: {} };
+    : {
+        ...p,
+        seenTraps: [],
+        counts: {},
+        study: {},
+        perfect: {},
+        schedule: {},
+        difficult: {},
+      };
 }
 export const sorts = ["Рекомендуемый порядок", "По алфавиту", "По сложности"];
 const alphabet = " абвгдеёжзийклмнопрстуфхцчшщъыьэюя";

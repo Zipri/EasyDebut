@@ -3,12 +3,12 @@
     "name": "EasyDebut",
     "slug": "easydebut",
     "plugins": ["./plugins/withTactile"],
-    "version": "0.9.0",
+    "version": "0.10.0",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#101413",
     "android": {
       "package": "com.zipri.easydebut",
-      "versionCode": 9,
+      "versionCode": 10,
       "permissions": [
         "android.permission.VIBRATE",
         "android.permission.REQUEST_INSTALL_PACKAGES",

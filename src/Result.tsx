@@ -1,3 +1,4 @@
+import { trapFor, roleOf } from "./traps";
 import { Celebration } from "./Activity";
 import React from "react";
 import { View, Pressable, StyleSheet, ScrollView } from "react-native";
@@ -48,6 +49,8 @@ export function Result({
   showGroup: () => void;
   home: () => void;
 }) {
+  const trap = trapFor(line);
+  const attack = trap && roleOf(trap, line) === "attack";
   return (
     <View
       style={[
@@ -75,9 +78,17 @@ export function Result({
             <Label size={20} bold>
               {single
                 ? "Ход найден!"
-                : study
-                  ? "Вариант изучен!"
-                  : "Дебют пройден!"}
+                : trap
+                  ? study
+                    ? attack
+                      ? "Атака изучена!"
+                      : "Защита изучена!"
+                    : attack
+                      ? "Ловушка сработала!"
+                      : "Ловушка обезврежена!"
+                  : study
+                    ? "Вариант изучен!"
+                    : "Дебют пройден!"}
             </Label>
           </View>
           <Pressable hitSlop={9} onPress={() => hide(true)}>
@@ -159,14 +170,16 @@ export function Result({
           <View style={s.row}>
             <Pressable onPress={showGroup} style={[s.outline, { flex: 1 }]}>
               <Label center color={lime} bold size={14}>
-                Варианты
+                {trap ? "Ловушки" : "Варианты"}
               </Label>
             </Pressable>
-            <Pressable onPress={home} style={[s.outline, { flex: 1 }]}>
-              <Label center color={lime} bold size={14}>
-                Дебюты
-              </Label>
-            </Pressable>
+            {!trap && (
+              <Pressable onPress={home} style={[s.outline, { flex: 1 }]}>
+                <Label center color={lime} bold size={14}>
+                  Дебюты
+                </Label>
+              </Pressable>
+            )}
           </View>
         </View>
       </ScrollView>

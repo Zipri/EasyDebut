@@ -1,3 +1,14 @@
+import { TrapHub, Challenge } from "./TrapHub";
+import {
+  Trap,
+  Role,
+  drawTrap,
+  roleOf,
+  trapFor,
+  roleSide,
+  known,
+  puzzles,
+} from "./traps";
 import {
   Route,
   Task,
@@ -56,6 +67,8 @@ export function Home({ theme, change }: Settings) {
   } = useProfile(theme, change);
   const { days, counts } = data;
   const [blocked, setBlocked] = useState(false);
+  const [selected, setSelected] = useState<Trap>();
+  const [challenge, setChallenge] = useState<{ trap: Trap; random: boolean }>();
   const [route, setRoute] = useState<Route>();
   const today = useToday();
   const [variants, setVariants] = useState<Lesson>(),
@@ -107,6 +120,14 @@ export function Home({ theme, change }: Settings) {
         showLook(false);
         return true;
       }
+      if (!line && challenge) {
+        setChallenge(undefined);
+        return true;
+      }
+      if (!line && selected) {
+        setSelected(undefined);
+        return true;
+      }
       if (!line && variants) {
         setVariants(undefined);
         return true;
@@ -118,7 +139,7 @@ export function Home({ theme, change }: Settings) {
     if (Platform.OS === "web") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", back);
     return () => sub.remove();
-  }, [line, look, variants, tab, statsOpen]);
+  }, [line, look, variants, tab, statsOpen, challenge, selected]);
   if (status === "damaged")
     return (
       <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
@@ -172,12 +193,18 @@ export function Home({ theme, change }: Settings) {
     restart((x) => x + 1);
   }
   function home() {
+    setSelected(undefined);
+    setChallenge(undefined);
     open(undefined);
     setVariants(undefined);
     setRoute(undefined);
   }
   function goToGroup() {
-    if (route) {
+    if (line && trapFor(line)) {
+      setVariants(traps);
+      setSelected(undefined);
+      setChallenge(undefined);
+    } else if (route) {
       setVariants(route.task.opening);
       setSide(route.task.side);
     }
@@ -187,9 +214,29 @@ export function Home({ theme, change }: Settings) {
   function shuffle(previous?: Task) {
     launch(draw(options, !variants, previous));
   }
+  const trapList =
+    variants === traps
+      ? ordered(
+          puzzles.map((t) => t.attack),
+          theme.variantsOrder,
+        ).map((l) => trapFor(l)!)
+      : puzzles;
+  function startTrap(t: Trap, role: Role, m: Mode) {
+    setVariants(traps);
+    setRoute(undefined);
+    setSelected(t);
+    setChallenge(undefined);
+    open(t[role]);
+    setMode(m);
+    restart((x) => x + 1);
+  }
+  function beginChallenge(t?: Trap) {
+    setChallenge({ trap: t ?? drawTrap(challenge?.trap), random: !t });
+    restart((x) => x + 1);
+  }
   if (line) {
     const locked = route?.kind === "review" || drill;
-    const player = route?.task.side ?? side;
+    const player = route?.task.side ?? (trapFor(line) ? roleSide(line) : side);
     return (
       <Training
         key={session}
@@ -211,6 +258,17 @@ export function Home({ theme, change }: Settings) {
                   queueRoute(route.queue, drill ? "trouble" : "review", i),
                 );
             } else shuffle({ ...route.task, line: played });
+            return;
+          }
+          const trap = trapFor(played);
+          if (trap) {
+            const role = roleOf(trap, played),
+              next = trapList[(trapList.indexOf(trap) + 1) % trapList.length];
+            startTrap(
+              next,
+              role,
+              modeFor(data, next[role], roleSide(next[role])),
+            );
             return;
           }
           const target = nextLine(list, played);
@@ -244,6 +302,52 @@ export function Home({ theme, change }: Settings) {
             ? 0
             : activity(next.days, attempt.day).current;
         }}
+      />
+    );
+  }
+  if (variants === traps) {
+    function leave() {
+      setChallenge(undefined);
+      setSelected(undefined);
+    }
+    if (challenge) {
+      const { trap, random } = challenge;
+      const seen = () =>
+        save((p) =>
+          known(p, trap)
+            ? p
+            : { ...p, seenTraps: [...(p.seenTraps ?? []), trap.id] },
+        );
+      return (
+        <Challenge
+          key={session}
+          t={trap}
+          start={startTrap}
+          leave={leave}
+          seen={seen}
+          skip={() => {
+            seen();
+            setSelected(trap);
+            setChallenge(undefined);
+          }}
+          again={() => restart((x) => x + 1)}
+          next={random ? () => beginChallenge() : undefined}
+        />
+      );
+    }
+    return (
+      <TrapHub
+        data={data}
+        selected={selected}
+        list={trapList}
+        start={startTrap}
+        choose={(t) => {
+          if (known(data, t)) setSelected(t);
+          else beginChallenge(t);
+        }}
+        challenge={beginChallenge}
+        exit={selected ? leave : home}
+        settings={() => showLook(true)}
       />
     );
   }
@@ -400,7 +504,7 @@ export function Home({ theme, change }: Settings) {
         ]}
       >
         <Label bold size={22}>
-          {variants === traps ? "Ловушки" : variants ? "Варианты" : "Дебюты"}
+          {variants ? "Варианты" : "Дебюты"}
         </Label>
         <Label size={13} color={muted}>
           Пройдено {progress} из {list.length}
@@ -419,43 +523,41 @@ export function Home({ theme, change }: Settings) {
         </Pressable>
       )}
 
-      {variants !== traps && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            if (options.length) shuffle();
-            else {
-              go(8);
-              showLook(true);
-            }
-          }}
-          style={[s.card, s.row, { backgroundColor: "#29352c" }]}
-        >
-          <Icon name="shuffle" color={lime} size={20} />
-          <View style={{ flex: 1, gap: 4 }}>
-            <Label bold color={lime} size={16}>
-              {variants ? "Случайный вариант" : "Случайный дебют"}
-            </Label>
-            <Label size={13} color={white}>
-              {options.length
-                ? (theme.randomAll ? "Все варианты" : "Только выученные") +
-                  " · " +
-                  (theme.randomSide === 0
-                    ? side === "w"
-                      ? "Белые"
-                      : "Чёрные"
-                    : colors[theme.randomSide]) +
-                  (theme.randomLevel ? " · " + levels[theme.randomLevel] : "")
-                : "Нет подходящих вариантов · Изменить фильтры"}
-            </Label>
-          </View>
-          <Icon
-            name={options.length ? "next" : "settings"}
-            size={18}
-            color={lime}
-          />
-        </Pressable>
-      )}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          if (options.length) shuffle();
+          else {
+            go(8);
+            showLook(true);
+          }
+        }}
+        style={[s.card, s.row, { backgroundColor: "#29352c" }]}
+      >
+        <Icon name="shuffle" color={lime} size={20} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Label bold color={lime} size={16}>
+            {variants ? "Случайный вариант" : "Случайный дебют"}
+          </Label>
+          <Label size={13} color={white}>
+            {options.length
+              ? (theme.randomAll ? "Все варианты" : "Только выученные") +
+                " · " +
+                (theme.randomSide === 0
+                  ? side === "w"
+                    ? "Белые"
+                    : "Чёрные"
+                  : colors[theme.randomSide]) +
+                (theme.randomLevel ? " · " + levels[theme.randomLevel] : "")
+              : "Нет подходящих вариантов · Изменить фильтры"}
+          </Label>
+        </View>
+        <Icon
+          name={options.length ? "next" : "settings"}
+          size={18}
+          color={lime}
+        />
+      </Pressable>
       {!variants && (
         <Pressable
           accessibilityRole="button"

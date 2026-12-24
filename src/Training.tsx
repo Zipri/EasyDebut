@@ -1,16 +1,12 @@
+import { BoardFrame } from "./BoardFrame";
+import { trapFor, roleOf, roleName } from "./traps";
 import { Route } from "./review";
 import { Attempt } from "./progress";
 import { sound } from "./services";
 import { matchLine, hint } from "./practice";
 import { localDate } from "./days";
 import React, { useEffect, useRef, useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  useWindowDimensions,
-} from "react-native";
+import { View, Pressable, ScrollView, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Appearance } from "./theme";
 import { notes, Lesson, Side, Mode, initial, transition } from "./lesson";
@@ -154,47 +150,7 @@ export function Training({
   const [detail, detailSet] = useState(-1);
   const showReply = detail === ply && !!note?.reply;
   const chessBoard = (
-    <View
-      key="chess"
-      style={{
-        alignSelf: "center",
-        paddingLeft: gutter,
-        paddingBottom: gutter,
-      }}
-    >
-      {theme.coordinates &&
-        Array.from({ length: 8 }, (_, i) => (
-          <React.Fragment key={i}>
-            <Text
-              allowFontScaling={false}
-              style={{
-                position: "absolute",
-                left: 0,
-                top: ((i + 0.5) * size) / 8 - 8,
-                fontSize: 12,
-                color: muted,
-                lineHeight: 16,
-              }}
-            >
-              {side === "w" ? 8 - i : i + 1}
-            </Text>
-            <Text
-              allowFontScaling={false}
-              style={{
-                position: "absolute",
-                left: gutter + ((i + 0.5) * size) / 8 - 7,
-                width: 14,
-                textAlign: "center",
-                bottom: 0,
-                fontSize: 12,
-                color: muted,
-                lineHeight: 16,
-              }}
-            >
-              {(side === "w" ? "abcdefgh" : "hgfedcba")[i]}
-            </Text>
-          </React.Fragment>
-        ))}
+    <BoardFrame key="chess" {...{ size, side, gutter }}>
       <Board
         key={size + "-" + revision}
         match={(from, to) =>
@@ -209,8 +165,9 @@ export function Training({
         enabled={!done}
         onResult={dispatch}
       />
-    </View>
+    </BoardFrame>
   );
+  const trap = trapFor(line);
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
       <ScrollView
@@ -234,7 +191,7 @@ export function Training({
           <View style={{ gap: 12, flex: landscape ? 1 : undefined }}>
             <View style={[s.row, { justifyContent: "space-between" }]}>
               <Pressable
-                accessibilityLabel="К вариантам"
+                accessibilityLabel={trap ? "К ловушке" : "К вариантам"}
                 onPress={exit}
                 style={s.icon}
               >
@@ -247,6 +204,7 @@ export function Training({
                 <Label center size={13} color={muted}>
                   {queued &&
                     route.index + 1 + " из " + route.queue.length + " · "}
+                  {trap && roleName[roleOf(trap, line)] + " · "}
                   {side === "w" ? "Белые" : "Чёрные"} ·{" "}
                   {done
                     ? "Готово"

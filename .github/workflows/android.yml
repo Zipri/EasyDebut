@@ -18,6 +18,8 @@ jobs:
     uses: ./.github/workflows/checks.yml
   build:
     needs: checks
+    outputs:
+      publish: ${{ steps.intent.outputs.publish }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -33,6 +35,16 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: node scripts/metadata.mjs --check
+      - name: Match explicit release commit on main
+        id: intent
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          version=$(node -p "require('./app.json').expo.version")
+          if [[ "$MESSAGE" == "release: v$version" ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
       - run: npm ci
       - name: Install Android SDK
         run: |
@@ -56,7 +68,8 @@ jobs:
     needs: build
     if: >-
       github.repository == 'Zipri/EasyDebut' &&
-      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.publish == 'true') ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish))
     runs-on: ubuntu-24.04
     environment: android-release

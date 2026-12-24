@@ -139,7 +139,7 @@ test("Trouble cards preserve exact position across reload, deduplicate and clear
 });
 test("New openings and traps are playable on each side, defensive lines avoid the trap", () => {
   assert.equal(catalog.length, 19);
-  assert.equal(groups.traps.length, 6);
+  assert.equal(groups.traps.length, 24);
   for (const id of ["school", "legal", "elephant"]) {
     const pair = lessons.filter((l) => l.id.startsWith("trap-" + id + "-"));
     assert.equal(pair.length, 2);
