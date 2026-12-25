@@ -154,3 +154,8 @@ export function queueRoute(
   const task = queue[index];
   return { task, kind, queue, index, pool: [task.line] };
 }
+
+// Slicing never mutates the schedule. Unfinished lines stay due.
+export function reviewBatch(tasks: Task[], limit = 3) {
+  return tasks.slice(0, limit);
+}

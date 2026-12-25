@@ -95,7 +95,7 @@ export function History({ id }: { id: string }) {
                 {
                   alignSelf: "center",
                   width: "100%",
-                  maxWidth: Math.round(ratio * (ratio > 1 ? 170 : 192)),
+                  maxWidth: Math.round(Math.min(480, ratio * 360)),
                   aspectRatio: ratio,
                 },
               ]}
@@ -106,9 +106,8 @@ export function History({ id }: { id: string }) {
                 style={{
                   width: "100%",
                   height: "100%",
-                  borderRadius: 8,
                 }}
-                resizeMode="cover"
+                resizeMode="contain"
               />
             </View>
           )}

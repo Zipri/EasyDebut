@@ -22,6 +22,10 @@ export const pieces = [
   "Блиц",
   "Фарфор",
   "Клуб",
+  "Спринт",
+  "Лига",
+  "Дебют",
+  "Вена",
 ];
 export const palette = {
   w: [

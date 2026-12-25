@@ -1,3 +1,7 @@
+import { Notation } from "./Notation";
+import { useItemActions } from "./ItemActions";
+import { favoritesOf, Item } from "./collection";
+import { reviewBatch } from "./review";
 import { Finder, SearchButton } from "./Finder";
 import { Hit, sideFor } from "./catalogSearch";
 import { RememberedList } from "./RememberedList";
@@ -78,9 +82,14 @@ export function Home({ theme, change }: Settings) {
   const [variants, setVariants] = useState<Lesson>(),
     [look, showLook] = useState(false);
 
+  const actions = useItemActions(data, save);
+  const [notation, showNotation] = useState(false);
+  const [batchSize, batch] = useState(3);
+  const [finished, finish] = useState("");
   const positions = React.useRef(new Map<string, number>()).current;
   const [search, find] = useState<{
     query: string;
+    favorites?: boolean;
     origin?: Lesson;
     hit?: Hit;
   }>();
@@ -148,6 +157,10 @@ export function Home({ theme, change }: Settings) {
   }, [ready, error, theme.remind, theme.minute, data.history, today]);
   useEffect(() => {
     const back = () => {
+      if (notation) {
+        showNotation(false);
+        return true;
+      }
       if (statsOpen) {
         openStats(false);
         return true;
@@ -187,7 +200,17 @@ export function Home({ theme, change }: Settings) {
     if (Platform.OS === "web") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", back);
     return () => sub.remove();
-  }, [line, look, variants, tab, statsOpen, challenge, selected, search]);
+  }, [
+    line,
+    look,
+    variants,
+    tab,
+    statsOpen,
+    challenge,
+    selected,
+    search,
+    notation,
+  ]);
   if (status === "damaged")
     return (
       <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
@@ -207,6 +230,8 @@ export function Home({ theme, change }: Settings) {
       </ScrollView>
     );
   if (!ready) return null;
+  if (notation)
+    return <Notation side={side} exit={() => showNotation(false)} />;
   if (statsOpen)
     return <Statistics data={data} exit={() => openStats(false)} />;
   if (look)
@@ -232,6 +257,16 @@ export function Home({ theme, change }: Settings) {
   const options = eligible(data, theme, side, variants);
   const due = dueTasks(data, today),
     difficult = difficultTasks(data);
+  const portion = reviewBatch(due, batchSize);
+  const moveCount = portion.reduce((sum, t) => sum + total(t.line, t.side), 0);
+  const movesLabel =
+    moveCount % 100 >= 11 && moveCount % 100 <= 14
+      ? "ходов"
+      : moveCount % 10 === 1
+        ? "ход"
+        : moveCount % 10 >= 2 && moveCount % 10 <= 4
+          ? "хода"
+          : "ходов";
   const drill = route?.kind === "trouble";
   function launch(r: Route | undefined) {
     if (!r) return;
@@ -301,8 +336,10 @@ export function Home({ theme, change }: Settings) {
           if (route) {
             if (locked) {
               const i = route.index + 1;
-              if (i >= route.queue.length) home();
-              else
+              if (i >= route.queue.length) {
+                if (!drill) finish(today);
+                home();
+              } else
                 launch(
                   queueRoute(route.queue, drill ? "trouble" : "review", i),
                 );
@@ -361,6 +398,8 @@ export function Home({ theme, change }: Settings) {
   if (search && !search.hit)
     return (
       <Finder
+        actions={actions}
+        favorites={search.favorites ? favoritesOf(data) : undefined}
         query={search.query}
         change={(query) => {
           positions.delete("find");
@@ -436,333 +475,425 @@ export function Home({ theme, change }: Settings) {
     );
   }
   return (
-    <RememberedList
-      stickyHeaderIndices={variants ? undefined : [1]}
-      positions={positions}
-      page={(variants?.id ?? "home") + ":" + side}
-      contentContainerStyle={{
-        width: "100%",
-        maxWidth: 620,
-        alignSelf: "center",
-        paddingHorizontal: 18,
-        paddingTop: 21,
-        paddingBottom: 24,
-      }}
-    >
-      <View style={[s.row, { gap: 10, marginBottom: variants ? 24 : 8 }]}>
-        {variants ? (
-          <>
+    <>
+      {actions.menu}
+      <RememberedList
+        stickyHeaderIndices={variants ? undefined : [1]}
+        positions={positions}
+        page={(variants?.id ?? "home") + ":" + side}
+        contentContainerStyle={{
+          width: "100%",
+          maxWidth: 620,
+          alignSelf: "center",
+          paddingHorizontal: 18,
+          paddingTop: 21,
+          paddingBottom: 24,
+        }}
+      >
+        <View style={[s.row, { gap: 10, marginBottom: variants ? 24 : 8 }]}>
+          {variants ? (
+            <>
+              <Pressable
+                accessibilityLabel="К дебютам"
+                onPress={leaveGroup}
+                style={s.icon}
+              >
+                <Icon name="back" />
+              </Pressable>
+              <View style={{ flex: 1 }}>
+                <Label bold size={19}>
+                  {variants.title}
+                </Label>
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={s.logo}>
+                <Figure color="b" type="n" size={33} />
+              </View>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={1.1}
+                style={{
+                  flexShrink: 1,
+                  fontSize: 26,
+                  fontWeight: "800",
+                  letterSpacing: -1,
+                  color: white,
+                }}
+              >
+                Easy<Text style={{ color: lime }}>Debut</Text>
+              </Text>
+            </>
+          )}
+          {variants && <SearchButton compact open={showSearch} />}
+          {!variants && (
             <Pressable
-              accessibilityLabel="К дебютам"
-              onPress={leaveGroup}
-              style={s.icon}
+              accessibilityLabel="Статистика"
+              onPress={() => openStats(true)}
+              style={[s.icon, { marginLeft: "auto" }]}
             >
-              <Icon name="back" />
+              <Icon name="stats" />
             </Pressable>
-            <View style={{ flex: 1 }}>
-              <Label bold size={19}>
-                {variants.title}
-              </Label>
-            </View>
-          </>
-        ) : (
-          <>
-            <View style={s.logo}>
-              <Figure color="b" type="n" size={33} />
-            </View>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              maxFontSizeMultiplier={1.1}
-              style={{
-                flexShrink: 1,
-                fontSize: 26,
-                fontWeight: "800",
-                letterSpacing: -1,
-                color: white,
-              }}
-            >
-              Easy<Text style={{ color: lime }}>Debut</Text>
-            </Text>
-          </>
-        )}
-        {variants && <SearchButton compact open={showSearch} />}
-        {!variants && (
+          )}
           <Pressable
-            accessibilityLabel="Статистика"
-            onPress={() => openStats(true)}
-            style={[s.icon, { marginLeft: "auto" }]}
+            onPress={() => showLook(true)}
+            style={[s.icon, variants && { marginLeft: "auto" }]}
+            accessibilityLabel="Настройки"
           >
-            <Icon name="stats" />
+            <Icon name="settings" color={lime} />
+            {updates.release && (
+              <View
+                accessibilityLabel="Есть обновление"
+                style={{
+                  position: "absolute",
+                  width: 12,
+                  height: 12,
+                  borderRadius: 6,
+                  borderColor: bg,
+                  borderWidth: 2,
+                  top: -2,
+                  right: -2,
+                  backgroundColor: lime,
+                }}
+              />
+            )}
+          </Pressable>
+        </View>
+        {!variants && (
+          <View
+            style={[s.row, { backgroundColor: bg, paddingVertical: 8, gap: 6 }]}
+          >
+            <SearchButton open={showSearch} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Избранное"
+              onPress={() => {
+                positions.delete("find");
+                find({ query: "", favorites: true });
+              }}
+              style={[s.icon, { height: 44, width: 44 }]}
+            >
+              <Icon
+                name="star"
+                color={lime}
+                filled={!!data.favorites?.length}
+              />
+            </Pressable>
+          </View>
+        )}
+        {!variants && (
+          <InstallBanner
+            open={() => {
+              go(11);
+              showLook(true);
+            }}
+          />
+        )}
+        {!variants && (
+          <UpdateBanner
+            updates={updates}
+            open={() => {
+              go(updateTab);
+              showLook(true);
+            }}
+          />
+        )}
+        {variants ? (
+          <History key={variants.id} id={variants.id} />
+        ) : (
+          <Pressable
+            accessibilityLabel="Статистика занятий"
+            accessibilityRole="button"
+            onPress={() => openStats(true)}
+          >
+            <Week days={days} />
           </Pressable>
         )}
-        <Pressable
-          onPress={() => showLook(true)}
-          style={[s.icon, variants && { marginLeft: "auto" }]}
-          accessibilityLabel="Настройки"
-        >
-          <Icon name="settings" color={lime} />
-          {updates.release && (
-            <View
-              accessibilityLabel="Есть обновление"
-              style={{
-                position: "absolute",
-                width: 12,
-                height: 12,
-                borderRadius: 6,
-                borderColor: bg,
-                borderWidth: 2,
-                top: -2,
-                right: -2,
-                backgroundColor: lime,
-              }}
-            />
-          )}
-        </Pressable>
-      </View>
-      {!variants && (
-        <View style={{ backgroundColor: bg, paddingVertical: 8 }}>
-          <SearchButton open={showSearch} />
-        </View>
-      )}
-      {!variants && (
-        <InstallBanner
-          open={() => {
-            go(11);
-            showLook(true);
-          }}
-        />
-      )}
-      {!variants && (
-        <UpdateBanner
-          updates={updates}
-          open={() => {
-            go(updateTab);
-            showLook(true);
-          }}
-        />
-      )}
-      {variants ? (
-        <History key={variants.id} id={variants.id} />
-      ) : (
-        <Week days={days} />
-      )}
-      {!variants && (
-        <>
-          {due.length > 0 && (
-            <Pressable
-              onPress={() => launch(queueRoute(due, "review"))}
-              style={[s.card, s.row, { backgroundColor: "#303f2b" }]}
-            >
-              <View style={{ flex: 1, gap: 4 }}>
-                <Label bold color={lime} size={16}>
-                  Сегодня стоит повторить
-                </Label>
-                <Label color={white} size={13}>
-                  В очереди · {due.length}
-                </Label>
-              </View>
-              <Label color={lime} bold>
-                Начать
-              </Label>
-              <Icon name="next" size={18} color={lime} />
-            </Pressable>
-          )}
-          {difficult.length > 0 && (
-            <Pressable
-              onPress={() => launch(queueRoute(difficult, "trouble"))}
-              style={[s.card, s.row]}
-            >
-              <Icon name="target" color="#ffca80" />
-              <View style={{ flex: 1 }}>
-                <Label bold>Трудные позиции · {difficult.length}</Label>
-                <Label size={13} color={muted}>
-                  Решить с места ошибки
-                </Label>
-              </View>
-              <Icon name="next" size={17} />
-            </Pressable>
-          )}
-        </>
-      )}
-      {!variants || variants.sides === "wb" ? (
-        <Bar
-          value={side}
-          choose={setSide}
-          options={[
-            ["w", "Белые"],
-            ["b", "Чёрные"],
-          ]}
-        />
-      ) : (
-        <Label color={muted}>{side === "w" ? "За белых" : "За чёрных"}</Label>
-      )}
-      <View
-        style={[
-          s.row,
-          { justifyContent: "space-between", marginTop: 24, marginBottom: 14 },
-        ]}
-      >
-        <Label bold size={22}>
-          {variants ? "Варианты" : "Дебюты"}
-        </Label>
-        <Label size={13} color={muted}>
-          Пройдено {progress} из {list.length}
-        </Label>
-      </View>
-      {recovered && (
-        <Label color={lime}>
-          Загружена предыдущая сохранённая копия. Проверь последние результаты.
-        </Label>
-      )}
-      {error && (
-        <Pressable onPress={retrySave}>
-          <Label color="#ffa08c">
-            Не удалось сохранить прогресс на устройстве. Нажми, чтобы повторить.
-          </Label>
-        </Pressable>
-      )}
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => {
-          if (options.length) shuffle();
-          else {
-            go(8);
-            showLook(true);
-          }
-        }}
-        style={[s.card, s.row, { backgroundColor: "#29352c" }]}
-      >
-        <Icon name="shuffle" color={lime} size={20} />
-        <View style={{ flex: 1, gap: 4 }}>
-          <Label bold color={lime} size={16}>
-            {variants ? "Случайный вариант" : "Случайный дебют"}
-          </Label>
-          <Label size={13} color={white}>
-            {options.length
-              ? (theme.randomAll ? "Все варианты" : "Только выученные") +
-                " · " +
-                (theme.randomSide === 0
-                  ? side === "w"
-                    ? "Белые"
-                    : "Чёрные"
-                  : colors[theme.randomSide]) +
-                (theme.randomLevel ? " · " + levels[theme.randomLevel] : "")
-              : "Нет подходящих вариантов · Изменить фильтры"}
-          </Label>
-        </View>
-        <Icon
-          name={options.length ? "next" : "settings"}
-          size={18}
-          color={lime}
-        />
-      </Pressable>
-      {!variants && (
-        <Pressable
-          accessibilityRole="button"
-          style={[s.card, s.row]}
-          onPress={() => setVariants(traps)}
-        >
-          <Icon name="target" color="#ffca80" />
-          <View style={{ flex: 1, gap: 3 }}>
-            <Label bold>Дебютные ловушки</Label>
-            <Label color={muted} size={13}>
-              Поставить ловушку или распознать её
-            </Label>
-          </View>
-          <Icon name="next" color={muted} size={18} />
-        </Pressable>
-      )}
-      {list.map((l) => {
-        const group = !variants;
-        const n = checks(data, l.id + side);
-        return (
-          <Pressable
-            key={l.id}
-            accessibilityRole="button"
-            onPress={() => {
-              if (group) {
-                setVariants(l);
-                return;
-              }
-              setRoute(undefined);
-              open(l);
-              setMode(modeFor(data, l, side));
-            }}
-            style={({ pressed }) => [
-              s.row,
-              s.card,
-              pressed && { backgroundColor: "#303b34" },
-            ]}
-          >
-            <View style={{ borderRadius: 7, overflow: "hidden" }}>
-              <Tile
-                size={72}
-                side={side}
-                fen={
-                  group
-                    ? l.moves[Math.min(6, l.moves.length - 1)].before
-                    : l.final
-                }
-              />
-            </View>
-            <View style={{ flex: 1, gap: 5 }}>
-              <Label bold size={16}>
-                {l.title}
-              </Label>
-              <Label size={13} color={muted}>
-                {l.description}
-              </Label>
-              <View style={[s.row, { gap: 6, flexWrap: "wrap" }]}>
-                {group ? (
-                  <Label size={12} color={lime}>
-                    Варианты · {completed(l)} из {groups[l.id].length}
+        {!variants && (
+          <>
+            {due.length > 0 && (
+              <View style={[s.card, { backgroundColor: "#29352c", gap: 10 }]}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => launch(queueRoute(portion, "review"))}
+                  style={s.row}
+                >
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Label bold color={lime} size={16}>
+                      {finished === today
+                        ? "Ещё один подход"
+                        : "Короткое повторение"}
+                    </Label>
+                    <Label color={white} size={13}>
+                      {portion.length}{" "}
+                      {portion.length === 1
+                        ? "вариант"
+                        : portion.length < 5
+                          ? "варианта"
+                          : "вариантов"}{" "}
+                      · {moveCount} {movesLabel}
+                    </Label>
+                  </View>
+                  <Label color={lime} bold>
+                    Начать
                   </Label>
-                ) : (
-                  <>
-                    <Label size={12} color={l.level === 1 ? lime : "#ffca80"}>
-                      {l.level === 1
-                        ? "Лёгкий"
-                        : l.level === 2
-                          ? "Средний"
-                          : "Сложный"}
-                    </Label>
-                    <Label color={muted} size={12}>
-                      · {total(l, side)}{" "}
-                      {total(l, side) === 1
-                        ? "ход"
-                        : total(l, side) < 5
-                          ? "хода"
-                          : "ходов"}
-                    </Label>
-                    {!!n && (
-                      <View
-                        accessible
-                        accessibilityLabel={
-                          n === 2
-                            ? "Изучено и пройдена тренировка без ошибок"
-                            : "Изучено"
-                        }
+                  <Icon name="next" size={18} color={lime} />
+                </Pressable>
+                {due.length > 1 && (
+                  <View style={s.row}>
+                    <View style={{ flex: 1 }}>
+                      <Label size={13} color={muted}>
+                        Вариантов за раз
+                      </Label>
+                    </View>
+                    {[
+                      ...new Set([1, 3, 5].map((n) => Math.min(n, due.length))),
+                    ].map((n) => (
+                      <Pressable
+                        accessibilityLabel={"За подход · " + n}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: n === portion.length }}
+                        key={n}
+                        onPress={() => batch(n === 1 ? 1 : n <= 3 ? 3 : 5)}
+                        style={[
+                          s.icon,
+                          {
+                            width: 40,
+                            height: 35,
+                            backgroundColor: n === portion.length ? lime : bg,
+                          },
+                        ]}
                       >
-                        <Icon
-                          name={n === 2 ? "double" : "check"}
-                          color={lime}
-                          size={22}
-                        />
-                      </View>
-                    )}
-                  </>
+                        <Label bold color={n === portion.length ? bg : white}>
+                          {n}
+                        </Label>
+                      </Pressable>
+                    ))}
+                  </View>
                 )}
               </View>
-            </View>
-            <Icon name="next" size={17} color={muted} />
+            )}
+            {difficult.length > 0 && (
+              <Pressable
+                onPress={() => launch(queueRoute(difficult, "trouble"))}
+                style={[s.card, s.row]}
+              >
+                <Icon name="target" color="#ffca80" />
+                <View style={{ flex: 1 }}>
+                  <Label bold>Трудные позиции · {difficult.length}</Label>
+                  <Label size={13} color={muted}>
+                    Решить с места ошибки
+                  </Label>
+                </View>
+                <Icon name="next" size={17} />
+              </Pressable>
+            )}
+          </>
+        )}
+        {!variants || variants.sides === "wb" ? (
+          <Bar
+            value={side}
+            choose={setSide}
+            options={[
+              ["w", "Белые"],
+              ["b", "Чёрные"],
+            ]}
+          />
+        ) : (
+          <Label color={muted}>{side === "w" ? "За белых" : "За чёрных"}</Label>
+        )}
+        <View
+          style={[
+            s.row,
+            {
+              justifyContent: "space-between",
+              marginTop: 24,
+              marginBottom: 14,
+            },
+          ]}
+        >
+          <Label bold size={22}>
+            {variants ? "Варианты" : "Дебюты"}
+          </Label>
+          <Label size={13} color={muted}>
+            Пройдено {progress} из {list.length}
+          </Label>
+        </View>
+        {recovered && (
+          <Label color={lime}>
+            Загружена предыдущая сохранённая копия. Проверь последние
+            результаты.
+          </Label>
+        )}
+        {error && (
+          <Pressable onPress={retrySave}>
+            <Label color="#ffa08c">
+              Не удалось сохранить прогресс на устройстве. Нажми, чтобы
+              повторить.
+            </Label>
           </Pressable>
-        );
-      })}
-      <Label center size={12} color={muted}>
-        EasyDebut · {current}
-      </Label>
-    </RememberedList>
+        )}
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            if (options.length) shuffle();
+            else {
+              go(8);
+              showLook(true);
+            }
+          }}
+          style={[s.card, s.row, { backgroundColor: "#29352c" }]}
+        >
+          <Icon name="shuffle" color={lime} size={20} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Label bold color={lime} size={16}>
+              {variants ? "Случайный вариант" : "Случайный дебют"}
+            </Label>
+            <Label size={13} color={white}>
+              {options.length
+                ? (theme.randomAll ? "Все варианты" : "Только выученные") +
+                  " · " +
+                  (theme.randomSide === 0
+                    ? side === "w"
+                      ? "Белые"
+                      : "Чёрные"
+                    : colors[theme.randomSide]) +
+                  (theme.randomLevel ? " · " + levels[theme.randomLevel] : "")
+                : "Нет подходящих вариантов · Изменить фильтры"}
+            </Label>
+          </View>
+          <Icon
+            name={options.length ? "next" : "settings"}
+            size={18}
+            color={lime}
+          />
+        </Pressable>
+        {!variants && (
+          <View style={[s.row, { alignItems: "stretch" }]}>
+            <Pressable
+              accessibilityRole="button"
+              style={[s.card, { flex: 1, gap: 5 }]}
+              onPress={() => setVariants(traps)}
+            >
+              <Icon name="target" color="#ffca80" />
+              <View style={{ flex: 1, gap: 3 }}>
+                <Label bold>Дебютные ловушки</Label>
+                <Label color={muted} size={13}>
+                  Поставить ловушку или распознать её
+                </Label>
+              </View>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              style={[s.card, { flex: 1, gap: 5 }]}
+              onPress={() => showNotation(true)}
+            >
+              <Icon name="notation" color={lime} />
+              <Label bold>Нотация</Label>
+              <Label color={muted} size={13}>
+                Прочитай и сыграй пять ходов
+              </Label>
+            </Pressable>
+          </View>
+        )}
+        {list.map((l) => {
+          const group = !variants;
+          const item: Item = variants
+            ? { kind: "Вариант", group: variants, line: l }
+            : { kind: "Дебют", group: l };
+          const n = checks(data, l.id + side);
+          return (
+            <Pressable
+              key={l.id}
+              onLongPress={() => actions.show(item, side)}
+              accessibilityHint="Удерживай для избранного или сброса прогресса"
+              accessibilityRole="button"
+              onPress={() => {
+                if (group) {
+                  setVariants(l);
+                  return;
+                }
+                setRoute(undefined);
+                open(l);
+                setMode(modeFor(data, l, side));
+              }}
+              style={({ pressed }) => [
+                s.row,
+                s.card,
+                pressed && { backgroundColor: "#303b34" },
+              ]}
+            >
+              <View style={{ borderRadius: 7, overflow: "hidden" }}>
+                <Tile
+                  size={72}
+                  side={side}
+                  fen={
+                    group
+                      ? l.moves[Math.min(6, l.moves.length - 1)].before
+                      : l.final
+                  }
+                />
+              </View>
+              <View style={{ flex: 1, gap: 5 }}>
+                <Label bold size={16}>
+                  {l.title}
+                </Label>
+                <Label size={13} color={muted}>
+                  {l.description}
+                </Label>
+                <View style={[s.row, { gap: 6, flexWrap: "wrap" }]}>
+                  {group ? (
+                    <Label size={12} color={lime}>
+                      Варианты · {completed(l)} из {groups[l.id].length}
+                    </Label>
+                  ) : (
+                    <>
+                      <Label size={12} color={l.level === 1 ? lime : "#ffca80"}>
+                        {l.level === 1
+                          ? "Лёгкий"
+                          : l.level === 2
+                            ? "Средний"
+                            : "Сложный"}
+                      </Label>
+                      <Label color={muted} size={12}>
+                        · {total(l, side)}{" "}
+                        {total(l, side) === 1
+                          ? "ход"
+                          : total(l, side) < 5
+                            ? "хода"
+                            : "ходов"}
+                      </Label>
+                      {!!n && (
+                        <View
+                          accessible
+                          accessibilityLabel={
+                            n === 2
+                              ? "Изучено и пройдена тренировка без ошибок"
+                              : "Изучено"
+                          }
+                        >
+                          <Icon
+                            name={n === 2 ? "double" : "check"}
+                            color={lime}
+                            size={22}
+                          />
+                        </View>
+                      )}
+                    </>
+                  )}
+                </View>
+              </View>
+              {actions.star(item)}
+            </Pressable>
+          );
+        })}
+        <Label center size={12} color={muted}>
+          EasyDebut · {current}
+        </Label>
+      </RememberedList>
+    </>
   );
 }

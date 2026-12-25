@@ -17,7 +17,7 @@ with sync_playwright() as pw:
           if(!url.endsWith('/latest/download/update.json'))throw Error('wrong URL');
           checks++;
           if(window.offline)throw Error('offline');
-          return new Response(JSON.stringify({version:code===1?'0.1.0':'0.12.'+(code-90),versionCode:code,
+          return new Response(JSON.stringify({version:code===1?'0.1.0':'0.13.'+(code-90),versionCode:code,
             size:23000000,sha256:'a'.repeat(64),date:'2026-12-23',notes:['Новые варианты дебютов','Улучшена анимация фигур']}));
         };
         window.downloads=0;
@@ -36,17 +36,17 @@ with sync_playwright() as pw:
     def button(txt):
         p.get_by_label(txt, exact=True).first.tap()
     p.goto(url)
-    expect(p.get_by_text("Доступно обновление 0.12.1")).to_be_visible()
+    expect(p.get_by_text("Доступно обновление 0.13.1")).to_be_visible()
     if os.getenv("UI_CAPTURES"):
         p.screenshot(path="/tmp/home9.png")
     button("Скрыть до следующей версии")
     p.reload()
     expect(p.get_by_label("Есть обновление")).to_have_count(1)
-    expect(p.get_by_text("Доступно обновление 0.12.1")).to_have_count(0)
+    expect(p.get_by_text("Доступно обновление 0.13.1")).to_have_count(0)
     assert p.evaluate("checks") == 0
     button("Настройки")
     tap("Обновления")
-    expect(p.get_by_text("Доступна версия 0.12.1")).to_be_visible()
+    expect(p.get_by_text("Доступна версия 0.13.1")).to_be_visible()
     if os.getenv("UI_CAPTURES"):
         p.screenshot(path="/tmp/updates9.png")
     p.evaluate("window.offline=true")
@@ -54,10 +54,10 @@ with sync_playwright() as pw:
     expect(p.get_by_text("Не удалось проверить",exact=False)).to_be_visible()
     p.evaluate("window.offline=false;window.code=92")
     tap("Проверить обновления")
-    expect(p.get_by_text("Доступна версия 0.12.2")).to_be_visible()
+    expect(p.get_by_text("Доступна версия 0.13.2")).to_be_visible()
     button("Назад")
     button("Назад")
-    tap("Доступно обновление 0.12.2")
+    tap("Доступно обновление 0.13.2")
     tap("Скачать обновление")
     expect(p.get_by_text("APK не прошёл",exact=False)).to_be_visible()
     tap("Скачать обновление")

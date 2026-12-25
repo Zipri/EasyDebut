@@ -1,3 +1,4 @@
+import { validFavorites } from "./collection";
 import definitions from "./traps.json";
 import { lessons } from "./lesson";
 import { Progress } from "./progress";
@@ -28,6 +29,7 @@ function calendar(a: string[]) {
 export function validate(data: unknown): asserts data is Progress {
   check(object(data));
   const p = data as Progress;
+  if (p.favorites !== undefined) check(validFavorites(p.favorites));
   if (p.seenTraps !== undefined)
     check(
       Array.isArray(p.seenTraps) &&
@@ -113,6 +115,7 @@ export function decodeBackup(raw: string): Progress {
     log,
   } = p;
   return {
+    ...(p.favorites ? { favorites: p.favorites } : {}),
     ...(p.seenTraps ? { seenTraps: p.seenTraps } : {}),
     counts,
     study,

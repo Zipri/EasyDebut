@@ -1,3 +1,5 @@
+import { favoriteKey, Item } from "./collection";
+import type { useItemActions } from "./ItemActions";
 import React, { useRef } from "react";
 import { Keyboard, TextInput, View, Pressable } from "react-native";
 import { Label, lime, s, muted, white, panel } from "./ui";
@@ -25,6 +27,7 @@ export function SearchButton({
           : [
               s.row,
               {
+                flex: 1,
                 backgroundColor: panel,
                 borderRadius: 14,
                 paddingHorizontal: 14,
@@ -45,6 +48,8 @@ export function SearchButton({
   );
 }
 export function Finder({
+  favorites,
+  actions,
   query,
   change,
   exit,
@@ -52,6 +57,8 @@ export function Finder({
   side,
   positions,
 }: {
+  favorites?: Item[];
+  actions: ReturnType<typeof useItemActions>;
   query: string;
   change: (v: string) => void;
   exit: () => void;
@@ -60,7 +67,15 @@ export function Finder({
   positions: Positions;
 }) {
   const ref = useRef<TextInput>(null);
-  const results = findLessons(query);
+  const results: Hit[] =
+    favorites && !query.trim()
+      ? favorites
+      : findLessons(query).filter(
+          (h) =>
+            !favorites ||
+            (h.kind !== "Ловушка" &&
+              favorites.some((f) => favoriteKey(f) === favoriteKey(h))),
+        );
   return (
     <View
       style={{
@@ -96,14 +111,14 @@ export function Finder({
           <Icon name="search" size={18} color={lime} />
           <TextInput
             ref={ref}
-            autoFocus={!query}
+            autoFocus={!query && !favorites}
             value={query}
             autoCorrect={false}
             autoCapitalize="none"
             maxLength={100}
             onChangeText={change}
             returnKeyType="search"
-            placeholder="Найти в EasyDebut"
+            placeholder={favorites ? "Поиск в избранном" : "Найти в EasyDebut"}
             accessibilityLabel="Поисковый запрос"
             placeholderTextColor={muted}
             selectionColor={lime}
@@ -123,6 +138,12 @@ export function Finder({
           )}
         </View>
       </View>
+      {actions.menu}
+      {favorites && (
+        <Label bold size={21}>
+          Избранное
+        </Label>
+      )}
       <RememberedList
         page="find"
         positions={positions}
@@ -131,7 +152,14 @@ export function Finder({
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingBottom: 30, gap: 5 }}
       >
-        {(!query.trim() || !results.length) && (
+        {favorites && !results.length && (
+          <Label color={muted}>
+            {query.trim()
+              ? "Ничего не найдено"
+              : "Нажми на звезду у дебюта или варианта, чтобы сохранить его здесь. Избранное общее для обоих цветов."}
+          </Label>
+        )}
+        {!favorites && (!query.trim() || !results.length) && (
           <>
             <Label bold size={18}>
               {query.trim() ? "Ничего не найдено" : placeholder}
@@ -175,6 +203,11 @@ export function Finder({
           return (
             <Pressable
               key={hit.kind + item.id}
+              onLongPress={
+                hit.kind === "Ловушка"
+                  ? undefined
+                  : () => actions.show(hit, color)
+              }
               accessibilityRole="button"
               onPress={() => {
                 Keyboard.dismiss();
@@ -211,7 +244,11 @@ export function Finder({
                   </Label>
                 )}
               </View>
-              <Icon name="next" size={16} color={muted} />
+              {hit.kind === "Ловушка" ? (
+                <Icon name="next" size={16} color={muted} />
+              ) : (
+                actions.star(hit)
+              )}
             </Pressable>
           );
         })}

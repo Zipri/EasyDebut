@@ -382,7 +382,9 @@ export function SettingsScreen({
         {tab === 0 && (
           <>
             <View style={{ flexWrap: "wrap", flexDirection: "row", gap: 7 }}>
-              {[0, 10, 11, 12, 13, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+              {[
+                0, 11, 14, 15, 16, 17, 10, 12, 13, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+              ].map((i) => (
                 <Pressable
                   key={pieces[i]}
                   accessibilityRole="button"

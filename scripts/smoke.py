@@ -1,6 +1,7 @@
 """Run after npm run preview. Requires Playwright and Chromium."""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -270,5 +271,65 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     expect(p.get_by_text("Ты взял", exact=True)).to_have_count(0)
     p.close()
     print("OK · scroll restoration, global search, automatic side, captures, undo", flush=True)
+
+    def hold(title):
+        box = p.get_by_text(title, exact=True).first
+        box.scroll_into_view_if_needed()
+        rect = box.bounding_box()
+        p.mouse.move(rect["x"] + 10, rect["y"] + 10)
+        p.mouse.down()
+        p.wait_for_timeout(800)
+        p.mouse.up()
+        p.wait_for_timeout(300)
+
+    keys = [key + "w" for key in ["italian", "italian-knights", "italian-evans",
+                                   "four", "scotch", "london"]] + ["italianb"]
+    p = session(browser, seed={"counts": {k: 1 for k in keys}, "theme": {"speed": 200}})
+    button("Статистика занятий")
+    expect(p.get_by_text("Всего занятий", exact=True)).to_be_visible()
+    button("Назад")
+    tap("Короткое повторение")
+    expect(p.get_by_text("1 из 3 · Белые · Ход 1")).to_be_visible()
+    button("К вариантам")
+    button("За подход · 1")
+    tap("Начать")
+    expect(p.get_by_text("1 из 1 · Белые · Ход 1")).to_be_visible()
+    for m in LINES["italian"][::2]:
+        move(m, "w")
+    tap("Завершить")
+    expect(p.get_by_text("Ещё один подход")).to_be_visible()
+    button("В избранное · Итальянская партия")
+    hold("Итальянская партия")
+    tap("Сбросить прогресс")
+    tap("Отмена")
+    tap("Итальянская партия")
+    button("История дебюта")
+    portrait = p.get_by_role("img", name="Страница рукописи", exact=False)
+    expect(portrait).to_be_visible()
+    assert portrait.bounding_box()["width"] >= 190
+    button("История дебюта")
+    hold("Тихая игра")
+    tap("В избранное")
+    button("К дебютам")
+    button("Избранное")
+    expect(p.get_by_text("Найдено · 2")).to_be_visible()
+    p.reload()
+    button("Избранное")
+    hold("Тихая игра")
+    tap("Сбросить прогресс")
+    tap("Да, сбросить")
+    tap("Тихая игра")
+    expect(p.get_by_text("← На ход назад", exact=True)).to_have_count(1)
+    button("К вариантам")
+    button("Закрыть поиск")
+    tap("Нотация")
+    for number in range(5):
+        tap("Разобрать ход")
+        match = re.search(r"с ([a-h][1-8]).*? на ([a-h][1-8])", p.locator("body").inner_text())
+        assert match
+        move("".join(match.groups()), "w")
+        tap("Следующий ход" if number < 4 else "Завершить")
+    p.close()
+    print("OK · short reviews, favorites, reset, history, notation", flush=True)
     browser.close()
     assert not errors, errors

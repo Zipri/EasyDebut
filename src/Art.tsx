@@ -62,29 +62,31 @@ const paths = (piece: Piece, set: number, theme: Theme) => {
       <G
         fill={fill}
         stroke={stroke}
-        strokeWidth={set === 11 ? 2.7 : 2}
+        strokeWidth={set === 11 || set === 14 ? 2.7 : set === 17 ? 1.7 : 2}
         strokeLinejoin="round"
         strokeLinecap="round"
       >
         <Path d={body} />
         <Path
           d={engraving}
-          strokeWidth={set === 11 ? 2.4 : 1.75}
+          strokeWidth={
+            set === 11 || set === 14 ? 2.4 : set === 17 ? 1.45 : 1.75
+          }
           stroke={ink}
           fill="none"
         />
         <Path
           d={
-            set === 12
+            set === 12 || set === 15 || set === 17
               ? piece.type === "p"
                 ? "M13 37H37A3.5 3.5 0 0 1 37 44H13A3.5 3.5 0 0 1 13 37Z"
                 : "M10 37H40A3.5 3.5 0 0 1 40 44H10A3.5 3.5 0 0 1 10 37Z"
-              : set === 11
+              : set === 11 || set === 14 || set === 16
                 ? "M10 39H40V44H10Z"
                 : base
           }
         />
-        {dark && set !== 11 && (
+        {dark && set !== 11 && set !== 14 && (
           <Path d="M14 39H36" stroke={ink} strokeWidth={1.4} />
         )}
       </G>
@@ -260,8 +262,10 @@ export const Tile = React.memo(
 export function Icon({
   name,
   color = "#ebeee8",
+  filled = false,
   size = 22,
 }: {
+  filled?: boolean;
   name: keyof typeof icons;
   color?: string;
   size?: number;
@@ -271,7 +275,7 @@ export function Icon({
       <Path
         d={icons[name]}
         strokeWidth={2}
-        fill="none"
+        fill={filled ? color : "none"}
         stroke={color}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -280,6 +284,8 @@ export function Icon({
   );
 }
 const icons = {
+  star: "M12 2.5L15 8.6L22 9.6L17 14.5L18.2 21.3L12 18.1L5.8 21.3L7 14.5L2 9.6L9 8.6Z",
+  notation: "M4 5H20M4 12H20M4 19H20M8 3V7M16 10V14M10 17V21",
   search: "M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L21 21",
   update: "M12 3V16M7 11L12 16L17 11M4 16V20H20V16",
   close: "M6 6L18 18M6 18L18 6",

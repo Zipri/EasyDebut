@@ -137,8 +137,8 @@ test("Imported pieces all have six complete, recolorable shapes", () => {
     }
   }
 });
-test("Four original sets have complete, distinct profiles and details", () => {
-  assert.equal(classics.length, 4);
+test("Eight original sets have complete, distinct profiles and details", () => {
+  assert.equal(classics.length, 8);
   for (const set of classics) {
     assert.equal(Object.keys(set).sort().join(""), "bknpqr");
     for (const [body, detail] of Object.values(set)) {
@@ -149,6 +149,6 @@ test("Four original sets have complete, distinct profiles and details", () => {
   assert.equal(
     new Set(classics.flatMap((set) => Object.values(set).map(([body]) => body)))
       .size,
-    24,
+    48,
   );
 });

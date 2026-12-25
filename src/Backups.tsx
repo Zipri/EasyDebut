@@ -57,9 +57,9 @@ export function Backups({ data, restore }: BackupProps) {
       {data && (
         <>
           <Label>
-            В копию войдут пройденные варианты, серия дней, статистика,
-            повторения и трудные позиции. Настройки останутся на этом
-            устройстве.
+            В копию войдут избранное, пройденные варианты, серия дней,
+            статистика, повторения и трудные позиции. Настройки останутся на
+            этом устройстве.
           </Label>
           <Pressable disabled={busy} style={s.primary} onPress={exportFile}>
             <Label center bold color={bg}>

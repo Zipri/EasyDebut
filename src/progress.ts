@@ -16,6 +16,7 @@ export type Attempt = {
 type Flags = Record<string, boolean>;
 type Counts = Record<string, number>;
 export type Progress = {
+  favorites?: string[];
   seenTraps?: string[];
   schedule: Schedule;
   difficult: Difficult;
@@ -36,6 +37,7 @@ export function migrate(saved: any = {}): Progress {
       .map((k) => [k, true]),
   );
   return {
+    ...(Array.isArray(saved.favorites) ? { favorites: saved.favorites } : {}),
     ...(Array.isArray(saved.seenTraps) ? { seenTraps: saved.seenTraps } : {}),
     days,
     schedule:
