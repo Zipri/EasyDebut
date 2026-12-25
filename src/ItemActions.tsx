@@ -1,5 +1,12 @@
 import React, { useState } from "react";
-import { Modal, View, ScrollView, Pressable, Keyboard } from "react-native";
+import {
+  Modal,
+  View,
+  ScrollView,
+  Pressable,
+  Keyboard,
+  Platform,
+} from "react-native";
 import {
   Item,
   entry,
@@ -12,6 +19,27 @@ import { Progress } from "./progress";
 import { Icon } from "./Art";
 import { s, bg, panel, lime, muted, Label } from "./ui";
 
+// On mobile web the synthetic click following a touch can hit the newly
+// mounted dialog instead of the card. Only cancel the original touch end.
+function consumeRelease() {
+  if (Platform.OS !== "web") return;
+  function clear() {
+    document.removeEventListener("touchend", release, true);
+    document.removeEventListener("touchstart", clear, true);
+    document.removeEventListener("touchcancel", clear, true);
+  }
+  function release(e: TouchEvent) {
+    if (e.cancelable) e.preventDefault();
+    clear();
+  }
+  document.addEventListener("touchend", release, {
+    capture: true,
+    passive: false,
+  });
+  document.addEventListener("touchstart", clear, true);
+  document.addEventListener("touchcancel", clear, true);
+  return clear;
+}
 export function useItemActions(
   data: Progress,
   save: React.Dispatch<React.SetStateAction<Progress>>,
@@ -21,7 +49,12 @@ export function useItemActions(
     side: Side;
     confirm?: boolean;
   }>();
-  const close = () => set(undefined);
+  const cleanup = React.useRef<(() => void) | undefined>(undefined);
+  React.useEffect(() => () => cleanup.current?.(), []);
+  const close = () => {
+    cleanup.current?.();
+    set(undefined);
+  };
   const has = (item: Item) =>
     data.favorites?.includes(favoriteKey(item)) ?? false;
   const title = (item: Item) =>
@@ -143,6 +176,8 @@ export function useItemActions(
     star,
     menu,
     show: (item: Item, side: Side) => {
+      cleanup.current?.();
+      cleanup.current = consumeRelease();
       Keyboard.dismiss();
       set({ item, side });
     },

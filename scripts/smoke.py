@@ -276,10 +276,13 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
         box = p.get_by_text(title, exact=True).first
         box.scroll_into_view_if_needed()
         rect = box.bounding_box()
-        p.mouse.move(rect["x"] + 10, rect["y"] + 10)
-        p.mouse.down()
+        client = p.context.new_cdp_session(p)
+        client.send("Input.dispatchTouchEvent", {
+            "type": "touchStart", "touchPoints": [{"x": rect["x"] + 10, "y": rect["y"] + 10}]
+        })
         p.wait_for_timeout(800)
-        p.mouse.up()
+        client.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        client.detach()
         p.wait_for_timeout(300)
 
     keys = [key + "w" for key in ["italian", "italian-knights", "italian-evans",
