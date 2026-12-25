@@ -16,8 +16,8 @@ import {
 } from "./collection";
 import { Side } from "./lesson";
 import { Progress } from "./progress";
-import { Icon } from "./Art";
-import { s, bg, panel, lime, muted, Label } from "./ui";
+
+import { s, bg, panel, muted, Label } from "./ui";
 
 // On mobile web the synthetic click following a touch can hit the newly
 // mounted dialog instead of the card. Only cancel the original touch end.
@@ -59,32 +59,10 @@ export function useItemActions(
     data.favorites?.includes(favoriteKey(item)) ?? false;
   const title = (item: Item) =>
     has(item) ? "Убрать из избранного" : "В избранное";
-  function star(item: Item) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={title(item) + " · " + entry(item).title}
-        onPress={(e) => {
-          e.stopPropagation();
-          save((p) => toggleFavorite(p, item));
-        }}
-        style={{
-          width: 36,
-          minHeight: 44,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-        hitSlop={4}
-      >
-        <Icon
-          name="star"
-          filled={has(item)}
-          color={has(item) ? lime : muted}
-          size={20}
-        />
-      </Pressable>
-    );
-  }
+  const frame = (item: Item) => ({
+    borderWidth: 1,
+    borderColor: has(item) ? "#e7c55e" : "transparent",
+  });
   const menu = active && (
     <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View
@@ -173,7 +151,7 @@ export function useItemActions(
     </Modal>
   );
   return {
-    star,
+    frame,
     menu,
     show: (item: Item, side: Side) => {
       cleanup.current?.();

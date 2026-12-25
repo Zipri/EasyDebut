@@ -9,41 +9,15 @@ import { Side } from "./lesson";
 import { Positions, RememberedList } from "./RememberedList";
 
 const placeholder = "Дебюты, варианты и ловушки";
-export function SearchButton({
-  open,
-  compact = false,
-}: {
-  open: () => void;
-  compact?: boolean;
-}) {
+export function SearchButton({ open }: { open: () => void }) {
   return (
     <Pressable
       onPress={open}
       accessibilityLabel="Поиск"
       accessibilityRole="button"
-      style={
-        compact
-          ? s.icon
-          : [
-              s.row,
-              {
-                flex: 1,
-                backgroundColor: panel,
-                borderRadius: 14,
-                paddingHorizontal: 14,
-                minHeight: 44,
-              },
-            ]
-      }
+      style={s.icon}
     >
-      <Icon name="search" color={compact ? white : muted} size={20} />
-      {!compact && (
-        <View style={{ flex: 1 }}>
-          <Label color={muted} size={14}>
-            {placeholder}
-          </Label>
-        </View>
-      )}
+      <Icon name="search" color={white} size={20} />
     </Pressable>
   );
 }
@@ -156,7 +130,7 @@ export function Finder({
           <Label color={muted}>
             {query.trim()
               ? "Ничего не найдено"
-              : "Нажми на звезду у дебюта или варианта, чтобы сохранить его здесь. Избранное общее для обоих цветов."}
+              : "Удерживай карточку дебюта или варианта и выбери «В избранное». Сохранённые карточки выделены жёлтой рамкой."}
           </Label>
         )}
         {!favorites && (!query.trim() || !results.length) && (
@@ -213,7 +187,12 @@ export function Finder({
                 Keyboard.dismiss();
                 pick(hit);
               }}
-              style={[s.card, s.row, { marginBottom: 3 }]}
+              style={[
+                s.card,
+                s.row,
+                hit.kind !== "Ловушка" && actions.frame(hit),
+                { marginBottom: 3 },
+              ]}
             >
               <Icon
                 name={
@@ -244,11 +223,6 @@ export function Finder({
                   </Label>
                 )}
               </View>
-              {hit.kind === "Ловушка" ? (
-                <Icon name="next" size={16} color={muted} />
-              ) : (
-                actions.star(hit)
-              )}
             </Pressable>
           );
         })}

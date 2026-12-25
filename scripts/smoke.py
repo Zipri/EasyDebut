@@ -36,6 +36,24 @@ def button(label):
     p.get_by_label(label, exact=True).first.tap()
 
 
+def navigate(section):
+    button("Открыть меню")
+    button(section)
+
+
+def swipe(x1, y1, x2, y2):
+    client = p.context.new_cdp_session(p)
+    for i in range(10):
+        client.send("Input.dispatchTouchEvent", {
+            "type": "touchMove" if i else "touchStart",
+            "touchPoints": [{"x": x1+(x2-x1)*i/9, "y": y1+(y2-y1)*i/9}]
+        })
+        p.wait_for_timeout(18)
+    client.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    client.detach()
+    p.wait_for_timeout(380)
+
+
 def board():
     return p.locator('svg[viewBox="0 0 400 400"]').first
 
@@ -162,7 +180,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
         document.dispatchEvent(new Event('visibilitychange'));
     }""")
     expect(p.get_by_text("Начни серию")).to_be_visible()
-    button("Настройки")
+    navigate("Настройки")
     tap("Резервная копия")
     # Simulate enlarged text without changing chess coordinates.
     p.evaluate("""() => document.querySelectorAll('div[dir=auto]').forEach(el => {
@@ -176,7 +194,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     p.close()
     print("OK · midnight, foreground refresh, enlarged text", flush=True)
     p = session(browser, seed=dict(theme=dict(speed=200)))
-    tap("Дебютные ловушки")
+    navigate("Дебютные ловушки")
     expect(p.get_by_text("Белые",exact=True)).to_have_count(0)
     p.screenshot(path="/tmp/list.png")
     tap("Детский мат")
@@ -202,7 +220,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     expect(p.get_by_text("Варианты",exact=True)).to_have_count(0)
     tap("Ловушки")
     p.reload()
-    tap("Дебютные ловушки")
+    navigate("Дебютные ловушки")
     tap("Детский мат")
     expect(p.get_by_label("Атака изучена и отработана")).to_be_visible()
     expect(p.get_by_text("Защита · Чёрные")).to_be_visible()
@@ -223,7 +241,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     bottom = p.get_by_text("Индийская защита", exact=True).first
     bottom.scroll_into_view_if_needed()
     p.wait_for_timeout(300)
-    expect(p.get_by_label("Поиск", exact=True)).to_be_in_viewport()
+    expect(p.get_by_label("Открыть меню", exact=True)).to_be_in_viewport()
     y = bottom.bounding_box()["y"]
     tap("Индийская защита")
     button("История дебюта")
@@ -231,7 +249,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     p.wait_for_timeout(500)
     after = p.get_by_text("Индийская защита", exact=True).first.bounding_box()["y"]
     assert abs(after - y) < 5
-    button("Поиск")
+    navigate("Поиск")
     def query(text):
         p.get_by_label("Поисковый запрос").fill(text)
     query("Лондон")
@@ -260,7 +278,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     query("d4 Nf6")
     expect(p.get_by_text("Индийская защита", exact=True).first).to_be_visible()
     button("Закрыть поиск")
-    button("Настройки")
+    navigate("Настройки")
     tap("Доска")
     tap("Скрыть")
     button("Назад")
@@ -291,9 +309,10 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     button("Статистика занятий")
     expect(p.get_by_text("Всего занятий", exact=True)).to_be_visible()
     button("Назад")
-    tap("Короткое повторение")
+    navigate("Повторение")
+    tap("Начать")
     expect(p.get_by_text("1 из 3 · Белые · Ход 1")).to_be_visible()
-    button("К вариантам")
+    button("К занятию")
     button("За подход · 1")
     tap("Начать")
     expect(p.get_by_text("1 из 1 · Белые · Ход 1")).to_be_visible()
@@ -301,7 +320,13 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
         move(m, "w")
     tap("Завершить")
     expect(p.get_by_text("Ещё один подход")).to_be_visible()
-    button("В избранное · Итальянская партия")
+    button("К дебютам")
+    hold("Итальянская партия")
+    tap("В избранное")
+    def check_frame(title):
+        card = p.get_by_text(title, exact=True).first.locator('xpath=ancestor::*[@role="button"][1]')
+        expect(card).to_have_css("border-top-color", "rgb(231, 197, 94)")
+    check_frame("Итальянская партия")
     hold("Итальянская партия")
     tap("Сбросить прогресс")
     tap("Отмена")
@@ -314,10 +339,11 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     hold("Тихая игра")
     tap("В избранное")
     button("К дебютам")
-    button("Избранное")
+    navigate("Избранное")
     expect(p.get_by_text("Найдено · 2")).to_be_visible()
     p.reload()
-    button("Избранное")
+    navigate("Избранное")
+    check_frame("Тихая игра")
     hold("Тихая игра")
     tap("Сбросить прогресс")
     tap("Да, сбросить")
@@ -325,7 +351,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     expect(p.get_by_text("← На ход назад", exact=True)).to_have_count(1)
     button("К вариантам")
     button("Закрыть поиск")
-    tap("Нотация")
+    navigate("Нотация")
     for number in range(5):
         tap("Разобрать ход")
         match = re.search(r"с ([a-h][1-8]).*? на ([a-h][1-8])", p.locator("body").inner_text())
@@ -334,5 +360,33 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
         tap("Следующий ход" if number < 4 else "Завершить")
     p.close()
     print("OK · short reviews, favorites, reset, history, notation", flush=True)
+    p = session(browser, width=354, height=767)
+    for label in ["Поиск", "Настройки", "Дебютные ловушки", "Нотация", "Избранное", "Случайный дебют"]:
+        expect(p.get_by_label(label, exact=True)).to_have_count(0)
+    swipe(310, 510, 61, 514)
+    expect(p.get_by_label("Избранное", exact=True)).to_be_visible()
+    swipe(269, 291, 54, 291)
+    expect(p.get_by_label("Избранное", exact=True)).to_have_count(0)
+    swipe(14, 360, 243, 362)
+    button("Трудные позиции")
+    expect(p.get_by_text("Пока здесь пусто.", exact=False)).to_be_visible()
+    button("К дебютам")
+    navigate("Повторение")
+    expect(p.get_by_text("На сегодня всё.", exact=False)).to_be_visible()
+    button("К дебютам")
+    navigate("Случайный дебют")
+    tap("Изменить фильтры")
+    tap("Все варианты")
+    button("Назад")
+    tap("Сыграть случайный дебют")
+    button("К занятию")
+    button("К дебютам")
+    navigate("Статистика")
+    expect(p.get_by_text("Всего занятий", exact=True)).to_be_visible()
+    button("Назад")
+    swipe(185, 660, 195, 295)
+    expect(p.get_by_label("Избранное", exact=True)).to_have_count(0)
+    p.close()
+    print("OK · drawer, swipes, isolated pages and random filters", flush=True)
     browser.close()
     assert not errors, errors

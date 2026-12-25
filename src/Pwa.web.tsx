@@ -39,6 +39,9 @@ function subscribe(fn: () => void) {
   };
 }
 const usePwa = () => useSyncExternalStore(subscribe, () => state);
+export function useWebUpdate() {
+  return usePwa().update;
+}
 function watch(reg: ServiceWorkerRegistration) {
   registration = reg;
   function changed() {

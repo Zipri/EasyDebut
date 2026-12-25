@@ -127,7 +127,7 @@ export function TrapHub({
             {selected?.attack.title ?? "Дебютные ловушки"}
           </Label>
         </View>
-        {!selected && <SearchButton compact open={search} />}
+        {!selected && <SearchButton open={search} />}
         <Pressable
           onPress={settings}
           accessibilityLabel="Настройки"

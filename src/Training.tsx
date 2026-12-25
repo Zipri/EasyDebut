@@ -198,7 +198,13 @@ export function Training({
           <View style={{ gap: 12, flex: landscape ? 1 : undefined }}>
             <View style={[s.row, { justifyContent: "space-between" }]}>
               <Pressable
-                accessibilityLabel={trap ? "К ловушке" : "К вариантам"}
+                accessibilityLabel={
+                  queued || route?.kind === "opening"
+                    ? "К занятию"
+                    : trap
+                      ? "К ловушке"
+                      : "К вариантам"
+                }
                 onPress={exit}
                 style={s.icon}
               >

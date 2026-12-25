@@ -1,4 +1,5 @@
 // The Android build uses its native installer and notification settings.
+export const useWebUpdate = () => false;
 export const browserApp = false;
 export function InstallBanner(_: { open: () => void }) {
   return null;

@@ -262,10 +262,8 @@ export const Tile = React.memo(
 export function Icon({
   name,
   color = "#ebeee8",
-  filled = false,
   size = 22,
 }: {
-  filled?: boolean;
   name: keyof typeof icons;
   color?: string;
   size?: number;
@@ -275,7 +273,7 @@ export function Icon({
       <Path
         d={icons[name]}
         strokeWidth={2}
-        fill={filled ? color : "none"}
+        fill="none"
         stroke={color}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -284,7 +282,8 @@ export function Icon({
   );
 }
 const icons = {
-  star: "M12 2.5L15 8.6L22 9.6L17 14.5L18.2 21.3L12 18.1L5.8 21.3L7 14.5L2 9.6L9 8.6Z",
+  menu: "M3 5H21M3 12H21M3 19H21",
+  bookmark: "M6 3H18V21L12 17L6 21Z",
   notation: "M4 5H20M4 12H20M4 19H20M8 3V7M16 10V14M10 17V21",
   search: "M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L21 21",
   update: "M12 3V16M7 11L12 16L17 11M4 16V20H20V16",
