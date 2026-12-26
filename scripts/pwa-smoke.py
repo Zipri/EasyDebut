@@ -106,7 +106,7 @@ def exercise(engine, url, directory):
     tap("Ловушки")
     button("К дебютам")
     tap("Итальянская партия")
-    tap("Тихая игра")
+    tap("Тихая игра · с c3")
     expect(p.get_by_text("Чёрные · Ход 1")).to_be_visible()
     p.wait_for_timeout(600)
     rect=board.bounding_box()

@@ -1,3 +1,4 @@
+import { mergeSlav } from "./catalogMigration";
 import { validFavorites } from "./collection";
 import definitions from "./traps.json";
 import { lessons } from "./lesson";
@@ -26,10 +27,11 @@ function calendar(a: string[]) {
       a.every((d, i) => !i || d > a[i - 1]),
   );
 }
-export function validate(data: unknown): asserts data is Progress {
+function validate(data: unknown, legacy = false): asserts data is Progress {
+  const known = (k: string) => keys.has(k) || (legacy && k === "queen-slavw");
   check(object(data));
   const p = data as Progress;
-  if (p.favorites !== undefined) check(validFavorites(p.favorites));
+  if (p.favorites !== undefined) check(validFavorites(p.favorites, legacy));
   if (p.seenTraps !== undefined)
     check(
       Array.isArray(p.seenTraps) &&
@@ -42,7 +44,7 @@ export function validate(data: unknown): asserts data is Progress {
     check(object(p[field]));
     for (const [k, v] of Object.entries(p[field])) {
       check(
-        keys.has(k) &&
+        known(k) &&
           (field === "legacy" || field === "counts"
             ? count(v)
             : typeof v === "boolean"),
@@ -52,7 +54,7 @@ export function validate(data: unknown): asserts data is Progress {
   check(object(p.schedule) && object(p.difficult));
   for (const [k, r] of Object.entries(p.schedule)) {
     check(
-      keys.has(k) &&
+      known(k) &&
         r &&
         date(r.day) &&
         date(r.due) &&
@@ -61,6 +63,10 @@ export function validate(data: unknown): asserts data is Progress {
     );
   }
   for (const [k, t] of Object.entries(p.difficult)) {
+    if (legacy && t?.id === "queen-slav") {
+      check(count(t.ply) && t.ply <= 10 && t.side === "w");
+      continue;
+    }
     const l = lines.get(t?.id);
     check(
       l &&
@@ -78,7 +84,7 @@ export function validate(data: unknown): asserts data is Progress {
         typeof a.day === "string" &&
         typeof a.id === "string" &&
         (a.side === "w" || a.side === "b") &&
-        keys.has(a.id + a.side) &&
+        known(a.id + a.side) &&
         (a.mode === "study" || a.mode === "practice"),
     );
     if (!seen.has(a.day)) {
@@ -95,14 +101,25 @@ export function validate(data: unknown): asserts data is Progress {
     );
   }
 }
+export function readProgress(data: unknown): Progress {
+  // Current profiles take one pass, even with a long session log.
+  try {
+    validate(data);
+    return data;
+  } catch {
+    validate(data, true);
+    mergeSlav(data);
+    validate(data);
+  }
+  return data;
+}
 export function encodeBackup(progress: Progress) {
   return JSON.stringify({ format: "EasyDebut", version: 1, progress });
 }
 export function decodeBackup(raw: string): Progress {
   const file = JSON.parse(raw.replace(/^\uFEFF/, ""));
   check(file?.format === "EasyDebut" && file.version === 1);
-  const p: unknown = file.progress;
-  validate(p);
+  const p = readProgress(file.progress);
   const {
     counts,
     study,

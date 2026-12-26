@@ -64,7 +64,7 @@ export const four = [
   ),
 ];
 const names: Record<string, string> = {
-  italian: "Тихая игра",
+  italian: "Тихая игра · с c3",
   scotch: "Защита слоном",
   london: "Классическая схема",
   spanish: "Закрытый вариант",

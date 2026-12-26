@@ -1,7 +1,7 @@
 import { Progress, migrate } from "./progress";
 import { Side } from "./lesson";
 import { Theme, readTheme } from "./theme";
-import { validate } from "./backup";
+import { readProgress } from "./backup";
 
 export type Profile = { side: Side; theme: Theme; data: Progress };
 type Pair = [string, string];
@@ -78,7 +78,7 @@ export function createStorage(db: Store) {
       log: records.slice(2).flatMap((s) => JSON.parse(s)),
     };
     if (data.log.length !== h.length) throw Error("Incomplete session log");
-    validate(data);
+    readProgress(data);
     slots[slot] = new Map(records.map((s, i) => [i, s]));
     return {
       side: settings.side as Side,
@@ -127,9 +127,8 @@ export function createStorage(db: Store) {
     const profile: Profile = {
       side: saved.side === "b" ? "b" : "w",
       theme: readTheme(saved.theme),
-      data: migrate(saved),
+      data: readProgress(migrate(saved)),
     };
-    validate(profile.data);
     if (v1) {
       await write(profile, true);
       await write({ ...profile, data: { ...profile.data } }, true);

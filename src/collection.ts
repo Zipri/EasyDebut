@@ -16,12 +16,12 @@ for (const group of catalog) {
     items.set(favoriteKey(item), item);
   }
 }
-export function validFavorites(keys: unknown) {
+export function validFavorites(keys: unknown, legacy = false) {
   return (
     Array.isArray(keys) &&
-    keys.length <= items.size &&
+    keys.length <= items.size + Number(legacy) &&
     new Set(keys).size === keys.length &&
-    keys.every((k) => items.has(k))
+    keys.every((k) => items.has(k) || (legacy && k === "line:queen-slav"))
   );
 }
 export function favoritesOf(p: Progress) {

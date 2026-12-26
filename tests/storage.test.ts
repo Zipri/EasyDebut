@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createStorage, Profile } from "../src/storage";
 import { encodeBackup, decodeBackup } from "../src/backup";
 import { migrate, complete, report, Attempt } from "../src/progress";
-import { remember } from "../src/review";
+import { Chess } from "chess.js";
+import { difficultTasks, remember } from "../src/review";
 import { groups } from "../src/lesson";
 import { defaults } from "../src/theme";
 
@@ -186,4 +187,63 @@ test("reject malformed backups, unknown versions, dates, lines, sides and moves"
       ),
     );
   }
+});
+
+test("Old Czech Slav merges once across v1, v2 and backups, even if both lessons were saved", async () => {
+  const old = "queen-slav";
+  const p = migrate({
+    counts: { "queen-slavw": 2, slavw: 3, slavb: 1 },
+    perfect: { "queen-slavw": true },
+    log: [
+      { ...a, id: old },
+      { ...a, id: "slav" },
+    ],
+    favorites: ["line:queen-slav", "line:slav", "group:slav", "group:queen"],
+    schedule: {
+      "queen-slavw": { day: a.day, due: "2026-12-23", stage: 0 },
+      slavw: { day: a.day, due: "2026-12-25", stage: 1 },
+    },
+  });
+  const board = new Chess();
+  "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3".split(" ").forEach((san, ply) => {
+    const m = board.move(san);
+    if (m.color === "w")
+      p.difficult[
+        m.before.split(" ").slice(0, 4).join(" ") + " " + m.from + m.to
+      ] = { id: old, side: "w", ply };
+  });
+  const q = decodeBackup(encodeBackup(p));
+  assert.deepEqual(q.counts, { slavw: 5, slavb: 1 });
+  assert.deepEqual(q.legacy, q.counts);
+  assert.equal(q.study.slavw, true);
+  assert.equal(q.perfect.slavw, true);
+  assert.deepEqual(q.favorites, ["line:slav", "group:slav", "group:queen"]);
+  assert.deepEqual(
+    q.log.map((x) => x.id),
+    ["slav", "slav"],
+  );
+  assert.deepEqual(q.schedule, { slavw: p.schedule["queen-slavw"] });
+  assert.equal(difficultTasks(q).length, 6);
+  assert.deepEqual(decodeBackup(encodeBackup(q)), q);
+  for (const format of [1, 2]) {
+    const mem = new Memory();
+    if (format === 1) mem.rows.set("easydebut.v1", JSON.stringify(p));
+    else await createStorage(mem).save({ ...profile(), data: p });
+    const db = createStorage(mem);
+    const loaded = (await db.load()).profile;
+    assert.deepEqual(loaded.data, q);
+    await db.save({ ...loaded, data: { ...loaded.data } });
+    assert.deepEqual((await createStorage(mem).load()).profile.data, q);
+  }
+  assert.throws(() =>
+    decodeBackup(
+      encodeBackup({
+        ...p,
+        difficult: { bad: { id: old, side: "w", ply: 4 } },
+      }),
+    ),
+  );
+  assert.throws(() =>
+    decodeBackup(encodeBackup({ ...p, counts: { "queen-slavb": 2 } })),
+  );
 });

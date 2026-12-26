@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, Figure } from "./Art";
 import { s, bg, panel, lime, muted, white, Label } from "./ui";
+import { SearchButton } from "./Finder";
 import { current } from "./releases";
 import { InstallBanner, useWebUpdate } from "./Pwa";
 import { UpdateBanner, updateTab } from "./Updates";
@@ -22,7 +23,6 @@ import type { Updates } from "./useUpdates";
 
 const destinations = [
   ["home", "Дебюты", "book"],
-  ["search", "Поиск", "search"],
   ["favorites", "Избранное", "bookmark"],
   ["review", "Повторение", "reset"],
   ["trouble", "Трудные позиции", "target"],
@@ -32,7 +32,7 @@ const destinations = [
   ["stats", "Статистика", "stats"],
   ["settings", "Настройки", "settings"],
 ] as const;
-export type Destination = (typeof destinations)[number][0];
+export type Destination = (typeof destinations)[number][0] | "search";
 
 function useSwipe(open: boolean, action: () => void) {
   const latest = useRef(action),
@@ -148,6 +148,9 @@ export function CatalogShell({
             )}
           </Pressable>
           <Brand />
+          <View style={{ marginLeft: "auto" }}>
+            <SearchButton open={() => navigate("search")} />
+          </View>
         </View>
       )}
       {children}

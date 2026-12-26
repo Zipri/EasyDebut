@@ -17,7 +17,10 @@ const aliases: Record<string, string> = {
   queen: "ферзевый гамбит queens gambit",
   caro: "кароканн caro kann",
   kid: "староиндийка",
-  italian: "италия italian",
+  italian: "италия italian тихая игра с c3 c54",
+  "italian-four-knights":
+    "тишайшая игра 4 коня четырёх коней италия итальянка giuoco pianissimo italian four knights c50",
+  "scotch-schmidt": "вариант Шмидта Мизеса mieses schmidt",
   spanish: "испанка испания",
   sicilian: "сицилианка",
   "trap-school-w": "детский мат школьный",

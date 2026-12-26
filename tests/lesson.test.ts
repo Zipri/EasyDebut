@@ -16,7 +16,7 @@ for (const side of ["w", "b"] as const) {
     for (let i = 0; i < 64; i++) assert.equal(indexOf(at(i, side), side), i);
   });
   const lines = lessons.filter((l) => l.sides.includes(side));
-  assert.equal(lines.length, side==='w'?74:77);
+  assert.equal(lines.length, side==='w'?74:78);
   for (const l of lines)
     test(l.title + " " + side, () => {
       const c = new Chess();
@@ -102,7 +102,7 @@ test("All original lessons keep their progress key and gain distinct variations"
     const group = groups[original.id];
     assert.equal(group[0].id, original.id);
     assert.deepEqual(group[0].moves, original.moves);
-    assert.ok(group.length >= 3);
+    assert.ok(group.length >= (original.id === "queen" ? 2 : 3));
     assert.ok(group.every((l) => l.sides === original.sides));
     assert.equal(
       new Set(group.map((l) => l.final.split(" ").slice(0, 4).join(" "))).size,
